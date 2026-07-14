@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PriceLynk — Admin Upload</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<!-- SheetJS for Excel parsing -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --success: #00d4aa;
+    --warn: #ffb347;
+    --text: #e8e8f0;
+    --muted: #7070a0;
+    --font: 'Syne', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .logo { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .badge {
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* ── Layout ── */
+  main { flex: 1; padding: 40px; max-width: 1100px; margin: 0 auto; width: 100%; }
+
+  h1 { font-size: 2rem; font-weight: 800; margin-bottom: 6px; }
+  .subtitle { color: var(--muted); margin-bottom: 36px; font-family: var(--mono); font-size: 0.85rem; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px;
+    margin-bottom: 28px;
+  }
+  .card-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+
+  /* ── Drop Zone ── */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 56px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--accent);
+    background: rgba(108,99,255,0.06);
+  }
+  .dropzone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  }
+  .drop-icon { font-size: 3rem; margin-bottom: 12px; }
+  .drop-label { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+  .drop-hint { color: var(--muted); font-size: 0.85rem; font-family: var(--mono); }
+
+  /* ── File Info ── */
+  .file-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--surface2);
+    border-radius: 10px;
+    margin-top: 16px;
+    display: none;
+  }
+  .file-info.visible { display: flex; }
+  .file-name { font-weight: 600; font-size: 0.95rem; }
+  .file-rows { color: var(--muted); font-family: var(--mono); font-size: 0.8rem; margin-left: auto; }
+
+  /* ── Column Mapping ── */
+  .mapping-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .map-row { display: flex; align-items: center; gap: 12px; }
+  .map-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    width: 130px;
+    flex-shrink: 0;
+    font-family: var(--mono);
+  }
+  select, input[type="text"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    flex: 1;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  select:focus, input[type="text"]:focus { border-color: var(--accent); }
+
+  /* ── Preview Table ── */
+  .preview-wrap {
+    overflow-x: auto;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    font-family: var(--mono);
+  }
+  th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-family: var(--font);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--text);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(108,99,255,0.04); }
+  .badge-outlet {
+    display: inline-block;
+    background: rgba(108,99,255,0.15);
+    color: var(--accent);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+  }
+  .preview-count {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-family: var(--mono);
+    margin-bottom: 12px;
+  }
+
+  /* ── Stats Row ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+  .stat-value { font-size: 2rem; font-weight: 800; color: var(--accent); }
+  .stat-label { color: var(--muted); font-size: 0.75rem; font-family: var(--mono); margin-top: 4px; }
+
+  /* ── Buttons ── */
+  .btn-row { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+  button {
+    font-family: var(--font);
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 12px 24px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: 0.3px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #5952e6; transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ── Progress ── */
+  .progress-bar {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 16px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    padding: 14px 22px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 999;
+    max-width: 350px;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.success { background: var(--success); color: #001a14; }
+  #toast.error { background: var(--accent2); color: #fff; }
+  #toast.warn { background: var(--warn); color: #2a1a00; }
+
+  /* ── Log ── */
+  .log-box {
+    background: #060609;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    max-height: 180px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .log-line.ok { color: var(--success); }
+  .log-line.err { color: var(--accent2); }
+  .log-line.info { color: var(--accent); }
+
+  /* Hidden sections */
+  .section { display: none; }
+  .section.visible { display: block; }
+
+  @media (max-width: 700px) {
+    main { padding: 20px; }
+    header { padding: 16px 20px; }
+    .mapping-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Price<span>Lynk</span></div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <a href="report.html" style="color:var(--accent);font-size:0.85rem;font-weight:700;text-decoration:none;padding:8px 16px;border:1px solid var(--accent);border-radius:8px">📊 Price Change Report</a>
+    <span class="badge">Admin Portal</span>
+  </div>
+</header>
+
+<main>
+  <h1>Daily Product Upload</h1>
+  <p class="subtitle">// Upload .xlsx or .csv → preview → confirm → sync to all outlets</p>
+
+  <!-- Stats -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-box"><div class="stat-value" id="statProducts">—</div><div class="stat-label">Total Products</div></div>
+    <div class="stat-box"><div class="stat-value" id="statOutlets">4</div><div class="stat-label">Outlets</div></div>
+    <div class="stat-box"><div class="stat-value" id="statLastUpload">—</div><div class="stat-label">Last Upload</div></div>
+    <div class="stat-box"><div class="stat-value" id="statStatus">—</div><div class="stat-label">DB Status</div></div>
+  </div>
+
+  <!-- STEP 1: Upload -->
+  <div class="card">
+    <div class="card-title">Step 1 — Select File</div>
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+      <div class="drop-icon">📂</div>
+      <div class="drop-label">Drop your Excel or CSV file here</div>
+      <div class="drop-hint">Supports .xlsx · .xls · .csv · Max 10MB</div>
+    </div>
+    <div class="file-info" id="fileInfo">
+      <span>📄</span>
+      <span class="file-name" id="fileName">—</span>
+      <span class="file-rows" id="fileRows">— rows</span>
+    </div>
+  </div>
+
+  <!-- STEP 2: Column Mapping -->
+  <div class="card section" id="stepMapping">
+    <div class="card-title">Step 2 — Map Columns</div>
+    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:16px;font-family:var(--mono)">
+      Match your spreadsheet columns to the required fields.
+      Leave blank to auto-detect.
+    </p>
+    <div class="mapping-grid" id="mappingGrid">
+      <!-- dynamically generated -->
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="resetAll()">← Back</button>
+      <button class="btn-primary" id="btnPreview" onclick="buildPreview()">Preview Data →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Preview -->
+  <div class="card section" id="stepPreview">
+    <div class="card-title">Step 3 — Preview</div>
+    <p class="preview-count" id="previewCount"></p>
+    <div class="preview-wrap">
+      <table id="previewTable">
+        <thead><tr id="previewHead"></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="showMapping()">← Remap</button>
+      <button class="btn-primary" id="btnUpload" onclick="confirmUpload()">✓ Confirm &amp; Upload to Firebase</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Progress -->
+  <div class="card section" id="stepProgress">
+    <div class="card-title">Step 4 — Uploading</div>
+    <div id="progressLabel" style="font-family:var(--mono);font-size:0.85rem;color:var(--muted);margin-bottom:8px">Initialising…</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="log-box" id="logBox" style="margin-top:16px"></div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ── Firebase init ──
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTMwEoLdD-3bUhkO-4tANwQLbxxiJWUbU",
+  authDomain: "price-checker-v2-ba56c.firebaseapp.com",
+  projectId: "price-checker-v2-ba56c",
+  storageBucket: "price-checker-v2-ba56c.firebasestorage.app",
+  messagingSenderId: "126070612966",
+  appId: "1:126070612966:web:5d05e5f594992d3b4413de"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.firestore();
+
+// ── State ──
+let rawData = [];         // parsed rows (objects)
+let headers = [];         // column names from spreadsheet
+let mappedData = [];      // final normalised rows
+let fieldMap = {};        // mapping from required field → spreadsheet column
+
+const REQUIRED_FIELDS = [
+  { key: "productName", label: "Product Name" },
+  { key: "barcode",     label: "Barcode" },
+  { key: "sku",         label: "SKU" },
+  { key: "price",       label: "Price" },
+  { key: "outlet",      label: "Outlet Name" }
+];
+
+// ── Auto-detect column heuristics ──
+const HINTS = {
+  productName: ["product", "name", "item", "description", "desc"],
+  barcode:     ["barcode", "bar", "ean", "upc", "code"],
+  sku:         ["sku", "stock", "stockcode", "itemcode", "ref"],
+  price:       ["price", "cost", "retail", "amount"],
+  outlet:      ["outlet", "branch", "store", "location", "shop"]
+};
+
+// ── Sri Murugan Trading: Auto-detect your specific Excel format ──
+// Your Excel: Row 1 = skip, Row 2 = headers (SKU, Brand, Product, Barcode, Category, CN, PC, EP, CD)
+function autoDetectSriMurugan(headers) {
+  const h = headers.map(x => String(x||'').trim().toUpperCase());
+  const hasCN = h.includes('CN');
+  const hasPC = h.includes('PC');
+  const hasEP = h.includes('EP');
+  const hasCD = h.includes('CD');
+  const hasSKU = h.includes('SKU');
+  const hasBarcode = h.includes('BARCODE');
+  const hasProduct = h.includes('PRODUCT');
+  return hasCN && hasPC && hasEP && hasCD && hasSKU;
+}
+
+function expandSriMuruganRows(rawData, headers) {
+  const h = headers.map(x => String(x||'').trim().toUpperCase());
+  const skuIdx      = h.indexOf('SKU');
+  const productIdx  = h.indexOf('PRODUCT');
+  const barcodeIdx  = h.indexOf('BARCODE');
+  const cnIdx       = h.indexOf('CN');
+  const pcIdx       = h.indexOf('PC');
+  const epIdx       = h.indexOf('EP');
+  const cdIdx       = h.indexOf('CD');
+
+  const records = [];
+  rawData.forEach(row => {
+    const vals = Object.values(row);
+    const sku     = String(vals[skuIdx] || '').trim();
+    const product = String(vals[productIdx] || '').trim();
+    const barcode = String(vals[barcodeIdx] || '').trim();
+    if (!product || !sku) return;
+    const cnPrice = parseFloat(vals[cnIdx]) || 0;
+    const pcPrice = parseFloat(vals[pcIdx]) || 0;
+    const epPrice = parseFloat(vals[epIdx]) || 0;
+    const cdPrice = parseFloat(vals[cdIdx]) || 0;
+    records.push({
+      productName: product,
+      barcode: barcode || sku,
+      sku: sku,
+      prices: {
+        'Clyde North':   cnPrice,
+        'Point Cook':    pcPrice,
+        'Epping':        epPrice,
+        'Carrum Downs':  cdPrice
+      }
+    });
+  });
+  return records;
+}
+
+function autoDetect(headers) {
+  const result = {};
+  headers.forEach(h => {
+    const lower = h.toLowerCase().replace(/\s/g, "");
+    for (const [key, hints] of Object.entries(HINTS)) {
+      if (!result[key] && hints.some(hint => lower.includes(hint))) {
+        result[key] = h;
+      }
+    }
+  });
+  return result;
+}
+
+// ── File input / drag ──
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("drag-over"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+dropzone.addEventListener("drop", e => { e.preventDefault(); dropzone.classList.remove("drag-over"); processFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener("change", e => processFile(e.target.files[0]));
+
+function processFile(file) {
+  if (!file) return;
+  const ext = file.name.split(".").pop().toLowerCase();
+  if (!["xlsx","xls","csv"].includes(ext)) return toast("Unsupported file type", "error");
+
+  document.getElementById("fileName").textContent = file.name;
+  document.getElementById("fileInfo").classList.add("visible");
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: "binary" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      // Auto-detect real header row (look for SKU, Product, CN, PC, EP, CD)
+      const TARGET_HEADERS = ['SKU','BARCODE','PRODUCT','CN','PC','EP','CD'];
+      let headerRowIndex = 0; // default row 0
+
+      // Scan first 10 rows to find the real header row
+      const rawSheet = XLSX.utils.sheet_to_json(ws, { defval: "", header: 1 });
+      for (let i = 0; i < Math.min(10, rawSheet.length); i++) {
+        const rowVals = rawSheet[i].map(v => String(v||'').toUpperCase().trim());
+        const matches = TARGET_HEADERS.filter(h => rowVals.includes(h));
+        if (matches.length >= 3) {
+          headerRowIndex = i;
+          break;
+        }
+      }
+
+      // Parse using detected header row
+      const json = XLSX.utils.sheet_to_json(ws, { defval: "", range: headerRowIndex });
+      rawData = json;
+      headers = json.length > 0 ? Object.keys(json[0]) : [];
+      console.log("Header row detected at index:", headerRowIndex, "Headers:", headers);
+      document.getElementById("fileRows").textContent = `${json.length} rows`;
+      buildMappingUI();
+    } catch (err) {
+      toast("Failed to parse file: " + err.message, "error");
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ── Mapping UI ──
+function buildMappingUI() {
+  const detected = autoDetect(headers);
+  fieldMap = { ...detected };
+  const grid = document.getElementById("mappingGrid");
+  grid.innerHTML = "";
+
+  REQUIRED_FIELDS.forEach(f => {
+    const row = document.createElement("div");
+    row.className = "map-row";
+
+    const lbl = document.createElement("div");
+    lbl.className = "map-label";
+    lbl.textContent = f.label;
+
+    const sel = document.createElement("select");
+    sel.id = "map_" + f.key;
+    const blank = document.createElement("option");
+    blank.value = ""; blank.textContent = "— select column —";
+    sel.appendChild(blank);
+
+    headers.forEach(h => {
+      const opt = document.createElement("option");
+      opt.value = h; opt.textContent = h;
+      if (detected[f.key] === h) opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    sel.addEventListener("change", () => { fieldMap[f.key] = sel.value; });
+
+    row.appendChild(lbl);
+    row.appendChild(sel);
+    grid.appendChild(row);
+  });
+
+  document.getElementById("stepMapping").classList.add("visible");
+}
+
+function showMapping() {
+  document.getElementById("stepPreview").classList.remove("visible");
+  document.getElementById("stepMapping").classList.add("visible");
+}
+
+// ── Build preview ──
+function buildPreview() {
+  // Check if this is Sri Murugan Trading format
+  if (autoDetectSriMurugan(headers)) {
+    mappedData = expandSriMuruganRows(rawData, headers);
+    if (mappedData.length === 0) return toast("No valid rows found after filtering", "error");
+  } else {
+    // Validate all mapped
+    const missing = REQUIRED_FIELDS.filter(f => !fieldMap[f.key] || fieldMap[f.key] === "");
+    if (missing.length > 0) return toast("Please map: " + missing.map(f=>f.label).join(", "), "warn");
+
+    // Normalise
+    mappedData = rawData.map((row, i) => ({
+      _row: i + 2,
+      productName: String(row[fieldMap.productName] || "").trim(),
+      barcode:     String(row[fieldMap.barcode] || "").trim(),
+      sku:         String(row[fieldMap.sku] || "").trim(),
+      price:       parseFloat(row[fieldMap.price]) || 0,
+      outlet:      String(row[fieldMap.outlet] || "").trim()
+    })).filter(r => r.productName && r.barcode);
+
+    if (mappedData.length === 0) return toast("No valid rows found after filtering", "error");
+  }
+
+  // Render table (first 50 rows)
+  const head = document.getElementById("previewHead");
+  const body = document.getElementById("previewBody");
+  head.innerHTML = "<th>#</th><th>Product Name</th><th>Barcode</th><th>SKU</th><th>Clyde North</th><th>Point Cook</th><th>Epping</th><th>Carrum Downs</th>";
+  body.innerHTML = "";
+
+  const preview = mappedData.slice(0, 50);
+  preview.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    const prices = r.prices || {};
+    tr.innerHTML = `
+      <td style="color:var(--muted)">${i+1}</td>
+      <td><strong>${r.productName}</strong></td>
+      <td style="font-family:var(--mono)">${r.barcode}</td>
+      <td style="font-family:var(--mono)">${r.sku}</td>
+      <td style="color:var(--success)">$${(prices['Clyde North']||0).toFixed(2)}</td>
+      <td style="color:var(--success)">$${(prices['Point Cook']||0).toFixed(2)}</td>
+      <td style="color:var(--success)">$${(prices['Epping']||0).toFixed(2)}</td>
+      <td style="color:var(--success)">$${(prices['Carrum Downs']||0).toFixed(2)}</td>
+    `;
+    body.appendChild(tr);
+  });
+
+  document.getElementById("previewCount").textContent =
+    `Showing ${Math.min(50, mappedData.length)} of ${mappedData.length} valid rows`;
+
+  document.getElementById("stepMapping").classList.remove("visible");
+  document.getElementById("stepPreview").classList.add("visible");
+}
+
+// ── Upload ──
+async function confirmUpload() {
+  document.getElementById("stepPreview").classList.remove("visible");
+  document.getElementById("stepProgress").classList.add("visible");
+  document.getElementById("btnUpload").disabled = true;
+
+  const logBox = document.getElementById("logBox");
+  const fillBar = document.getElementById("progressFill");
+  const lbl = document.getElementById("progressLabel");
+
+  function log(msg, cls="") {
+    const line = document.createElement("div");
+    line.className = "log-line " + cls;
+    line.textContent = new Date().toLocaleTimeString() + "  " + msg;
+    logBox.appendChild(line);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  log("Starting smart upload — " + mappedData.length + " records", "info");
+  lbl.textContent = "Comparing with existing data…";
+
+  try {
+    const CHUNK = 400;
+    let written = 0, skipped = 0, done = 0;
+    const priceChanges = [];
+    const uploadId = Date.now().toString();
+
+    // Build a map of new data keyed by docId
+    const newDataMap = {};
+    mappedData.forEach(row => {
+      const docId = String(row.barcode || row.sku).replace(/[^a-zA-Z0-9_-]/g, '_');
+      newDataMap[docId] = row;
+    });
+
+    const docIds = Object.keys(newDataMap);
+    log(`Checking ${docIds.length} products for changes…`, "info");
+
+    // Process in chunks — only write if data changed
+    for (let i = 0; i < docIds.length; i += CHUNK) {
+      const chunkIds = docIds.slice(i, i + CHUNK);
+      const batch = db.batch();
+      let batchCount = 0;
+
+      // Fetch existing docs for this chunk
+      const existingDocs = {};
+      const fetchPromises = chunkIds.map(id =>
+        db.collection("products").doc(id).get().then(d => {
+          if (d.exists) existingDocs[id] = d.data();
+        })
+      );
+      await Promise.all(fetchPromises);
+
+      // Compare and only write changed ones
+      const OUTLETS_LIST = ['Clyde North', 'Point Cook', 'Epping', 'Carrum Downs'];
+
+      chunkIds.forEach(docId => {
+        const row = newDataMap[docId];
+        const existing = existingDocs[docId];
+        const newPrices = row.prices;
+
+        // Check if anything changed
+        let changed = !existing;
+        if (existing) {
+          const ep = existing.prices || {};
+          changed = existing.productName !== row.productName ||
+            existing.barcode !== row.barcode ||
+            ep['Clyde North']   !== newPrices['Clyde North'] ||
+            ep['Point Cook']    !== newPrices['Point Cook'] ||
+            ep['Epping']        !== newPrices['Epping'] ||
+            ep['Carrum Downs']  !== newPrices['Carrum Downs'];
+        }
+
+        if (changed) {
+          const ref = db.collection("products").doc(docId);
+          batch.set(ref, {
+            productName: row.productName,
+            barcode:     row.barcode,
+            sku:         row.sku,
+            prices:      row.prices,
+            updatedAt:   firebase.firestore.FieldValue.serverTimestamp()
+          });
+          batchCount++;
+          written++;
+
+          // Track price changes per outlet
+          OUTLETS_LIST.forEach(outlet => {
+            const newPrice = newPrices[outlet] || 0;
+            const oldPrice = existing ? (existing.prices || {})[outlet] || 0 : 0;
+
+            let changeType = null;
+            if (!existing || oldPrice === 0) {
+              if (newPrice > 0) changeType = 'NEW';
+            } else if (newPrice > oldPrice) {
+              changeType = 'INCREASED';
+            } else if (newPrice < oldPrice) {
+              changeType = 'DECREASED';
+            }
+
+            if (changeType) {
+              priceChanges.push({
+                productName: row.productName,
+                barcode:     row.barcode,
+                sku:         row.sku,
+                outlet:      outlet,
+                oldPrice:    oldPrice,
+                newPrice:    newPrice,
+                changeType:  changeType,
+                uploadId:    uploadId
+              });
+            }
+          });
+        } else {
+          skipped++;
+        }
+      });
+
+      if (batchCount > 0) await batch.commit();
+
+      done += chunkIds.length;
+      const pct = Math.round((done / docIds.length) * 100);
+      fillBar.style.width = pct + "%";
+      lbl.textContent = `Processing… ${done}/${docIds.length} (${pct}%) — ${written} updated, ${skipped} unchanged`;
+      log(`Chunk ${Math.ceil(i/CHUNK)+1}: ${batchCount} updated, ${chunkIds.length - batchCount} unchanged`, "ok");
+    }
+
+    // Write metadata
+    await db.collection("_meta").doc("lastUpload").set({
+      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+      totalRecords: mappedData.length,
+      updated: written,
+      skipped: skipped,
+      uploadedBy: "admin"
+    });
+
+    // Save price change history in chunks
+    if (priceChanges.length > 0) {
+      log(`Saving ${priceChanges.length} price changes to history…`, "info");
+      const ts = firebase.firestore.FieldValue.serverTimestamp();
+      for (let i = 0; i < priceChanges.length; i += 400) {
+        const chBatch = db.batch();
+        priceChanges.slice(i, i + 400).forEach(change => {
+          const ref = db.collection("price_change_history").doc();
+          chBatch.set(ref, { ...change, timestamp: ts });
+        });
+        await chBatch.commit();
+      }
+      log(`✓ ${priceChanges.length} price changes recorded`, "ok");
+    }
+
+    lbl.textContent = "Upload complete! ✓";
+    fillBar.style.width = "100%";
+    fillBar.style.background = "var(--success)";
+    log(`✓ Done — ${written} updated, ${skipped} unchanged, ${priceChanges.length} price changes`, "ok");
+    toast(`Upload complete! ${written} updated, ${priceChanges.length} price changes recorded.`, "success");
+    loadStats();
+
+  } catch (err) {
+    log("ERROR: " + err.message, "err");
+    toast("Upload failed: " + err.message, "error");
+    lbl.textContent = "Upload failed.";
+  }
+}
+
+// ── Load DB stats ──
+async function loadStats() {
+  try {
+    const meta = await db.collection("_meta").doc("lastUpload").get();
+    if (meta.exists) {
+      const d = meta.data();
+      document.getElementById("statProducts").textContent = d.totalRecords ?? "—";
+      if (d.timestamp) {
+        const dt = d.timestamp.toDate();
+        document.getElementById("statLastUpload").textContent =
+          dt.toLocaleDateString("en-AU", { day:"2-digit", month:"short" });
+      }
+      document.getElementById("statStatus").textContent = "LIVE";
+      document.getElementById("statStatus").style.color = "var(--success)";
+    }
+  } catch { /* offline / not set up yet */ }
+}
+
+// ── Utils ──
+function resetAll() {
+  rawData = []; headers = []; mappedData = []; fieldMap = {};
+  document.getElementById("fileInfo").classList.remove("visible");
+  document.getElementById("stepMapping").classList.remove("visible");
+  document.getElementById("stepPreview").classList.remove("visible");
+  document.getElementById("stepProgress").classList.remove("visible");
+  document.getElementById("fileInput").value = "";
+}
+
+let toastTimer;
+function toast(msg, type="success") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "show " + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, 4000);
+}
+
+// ── Init ──
+loadStats();
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0d1117" />
+<title>Sri Murugan Trading — Tools Hub</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #0a0e14;
+  --surface: #131a24;
+  --surface2: #1a232f;
+  --border: #25303f;
+  --green: #1a9e3f;
+  --green-glow: rgba(26,158,63,0.2);
+  --blue: #2563eb;
+  --accent: #00c896;
+  --orange: #ff8c42;
+  --purple: #8b5cf6;
+  --text: #eef3f8;
+  --muted: #6b8299;
+  --font: 'Sora', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(26,158,63,0.12), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(37,99,235,0.08), transparent);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  padding: 0 0 40px;
+}
+
+/* Header */
+header {
+  text-align: center;
+  padding: 48px 24px 32px;
+}
+.logo-circle {
+  width: 88px; height: 88px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--green), #0d6e2c);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.4rem; font-weight: 800;
+  box-shadow: 0 8px 32px rgba(26,158,63,0.35);
+  border: 3px solid rgba(255,255,255,0.1);
+}
+h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
+.tagline { color: var(--muted); font-size: 0.95rem; font-family: var(--mono); }
+.since { display: inline-block; margin-top: 12px; font-size: 0.7rem; color: var(--green); border: 1px solid rgba(26,158,63,0.3); background: rgba(26,158,63,0.08); padding: 4px 14px; border-radius: 20px; letter-spacing: 2px; font-weight: 600; }
+
+/* Grid */
+.container { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+.section-label {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--muted); margin: 28px 0 14px; padding-left: 4px;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.tool-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px 20px;
+  text-decoration: none;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.tool-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--accent);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform 0.25s ease;
+}
+.tool-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+}
+.tool-card:hover::before { transform: scaleX(1); }
+.tool-card:active { transform: translateY(0); }
+
+.tool-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem;
+}
+.tool-card.admin .tool-icon { background: rgba(139,92,246,0.15); }
+.tool-card.admin::before { background: var(--purple); }
+.tool-card.staff .tool-icon { background: rgba(37,99,235,0.15); }
+.tool-card.staff::before { background: var(--blue); }
+.tool-card.scan .tool-icon { background: rgba(0,200,150,0.15); }
+.tool-card.scan::before { background: var(--accent); }
+.tool-card.dairy .tool-icon { background: rgba(255,140,66,0.15); }
+.tool-card.dairy::before { background: var(--orange); }
+.tool-card.report .tool-icon { background: rgba(139,92,246,0.15); }
+.tool-card.report::before { background: var(--purple); }
+
+.tool-name { font-size: 1.05rem; font-weight: 700; }
+.tool-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+.tool-arrow { margin-top: auto; font-size: 0.8rem; color: var(--accent); font-weight: 600; display: flex; align-items: center; gap: 4px; }
+
+/* Customer section - full width cards */
+.outlet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.outlet-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  text-decoration: none;
+  color: var(--text);
+  display: flex; align-items: center; gap: 12px;
+  transition: all 0.2s ease;
+}
+.outlet-card:hover { border-color: var(--green); transform: translateY(-2px); }
+.outlet-pin { font-size: 1.3rem; }
+.outlet-info { flex: 1; min-width: 0; }
+.outlet-name { font-weight: 700; font-size: 0.92rem; }
+.outlet-sub { font-size: 0.72rem; color: var(--muted); }
+
+footer {
+  text-align: center; margin-top: 40px; padding: 0 20px;
+  color: var(--muted); font-size: 0.78rem; font-family: var(--mono);
+}
+footer .powered span { color: var(--accent); font-weight: 600; }
+
+@media (max-width: 560px) {
+  .grid { grid-template-columns: 1fr; }
+  .outlet-grid { grid-template-columns: 1fr; }
+  h1 { font-size: 1.6rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-circle">SMT</div>
+  <h1>Sri Murugan Trading</h1>
+  <div class="tagline">// Tools &amp; Systems Hub</div>
+  <div class="since">SINCE 1969</div>
+</header>
+
+<div class="container">
+
+  <!-- Staff Tools -->
+  <div class="section-label">Staff Tools</div>
+  <div class="grid">
+    <a class="tool-card staff" href="/staff">
+      <div class="tool-icon">🏷️</div>
+      <div class="tool-name">Price Tag Printer</div>
+      <div class="tool-desc">Search, scan &amp; print price tags for thermal printer</div>
+      <div class="tool-arrow">Open →</div>
+    </a>
+
+    <a class="tool-card dairy" href="/dairy">
+      <div class="tool-icon">🥛</div>
+      <div class="tool-name">Dairy Stock Take</div>
+      <div class="tool-desc">Weekly stock take with expiry &amp; batch tracking</div>
+      <div class="tool-arrow">Open →</div>
+    </a>
+  </div>
+
+  <!-- Management -->
+  <div class="section-label">Management</div>
+  <div class="grid">
+    <a class="tool-card admin" href="/admin">
+      <div class="tool-icon">📤</div>
+      <div class="tool-name">Admin Upload</div>
+      <div class="tool-desc">Upload daily Excel price list to all outlets</div>
+      <div class="tool-arrow">Open →</div>
+    </a>
+
+    <a class="tool-card report" href="/admin/report.html">
+      <div class="tool-icon">📊</div>
+      <div class="tool-name">Price Change Report</div>
+      <div class="tool-desc">Track price increases, decreases &amp; new products</div>
+      <div class="tool-arrow">Open →</div>
+    </a>
+  </div>
+
+  <!-- Customer Price Checkers -->
+  <div class="section-label">Customer Price Checker (by outlet)</div>
+  <div class="outlet-grid">
+    <a class="outlet-card" href="/customer?outlet=outlet1">
+      <span class="outlet-pin">📍</span>
+      <div class="outlet-info">
+        <div class="outlet-name">Clyde North</div>
+        <div class="outlet-sub">Price Checker</div>
+      </div>
+    </a>
+    <a class="outlet-card" href="/customer?outlet=outlet2">
+      <span class="outlet-pin">📍</span>
+      <div class="outlet-info">
+        <div class="outlet-name">Point Cook</div>
+        <div class="outlet-sub">Price Checker</div>
+      </div>
+    </a>
+    <a class="outlet-card" href="/customer?outlet=outlet3">
+      <span class="outlet-pin">📍</span>
+      <div class="outlet-info">
+        <div class="outlet-name">Epping</div>
+        <div class="outlet-sub">Price Checker</div>
+      </div>
+    </a>
+    <a class="outlet-card" href="/customer?outlet=outlet4">
+      <span class="outlet-pin">📍</span>
+      <div class="outlet-info">
+        <div class="outlet-name">Carrum Downs</div>
+        <div class="outlet-sub">Price Checker</div>
+      </div>
+    </a>
+  </div>
+
+</div>
+
+<footer>
+  <div class="powered">Powered by <span>SMT IT Solutions</span></div>
+  <div style="margin-top:6px">© 2026 Sri Murugan Trading</div>
+</footer>
+
+</body>
+</html>

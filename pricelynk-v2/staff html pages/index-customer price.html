@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#111827" />
+<title>PriceLynk — Price Checker</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<!-- html5-qrcode for camera scanning -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&display=swap');
+
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface2: #21262d;
+  --border: #30363d;
+  --accent: #58a6ff;
+  --green: #3fb950;
+  --red: #f85149;
+  --orange: #d29922;
+  --text: #f0f6fc;
+  --muted: #8b949e;
+  --font: 'Outfit', sans-serif;
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+}
+
+/* ── Screens ── */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  padding: 24px;
+  text-align: center;
+}
+.screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.97);
+}
+.screen.exit {
+  opacity: 0;
+  transform: scale(1.03);
+}
+
+/* ── Welcome screen ── */
+#screenWelcome {
+  background: radial-gradient(ellipse at 50% 0%, rgba(88,166,255,0.12) 0%, transparent 70%),
+              radial-gradient(ellipse at 80% 80%, rgba(63,185,80,0.08) 0%, transparent 60%),
+              var(--bg);
+}
+
+.outlet-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 20px;
+  padding: 6px 16px;
+  border: 1px solid rgba(88,166,255,0.3);
+  border-radius: 20px;
+  background: rgba(88,166,255,0.08);
+}
+
+.welcome-icon {
+  font-size: 4.5rem;
+  margin-bottom: 20px;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.welcome-title {
+  font-size: 2.4rem;
+  font-weight: 900;
+  line-height: 1.1;
+  margin-bottom: 12px;
+  letter-spacing: -1px;
+}
+.welcome-title span { color: var(--accent); }
+
+.welcome-sub {
+  font-size: 1rem;
+  color: var(--muted);
+  margin-bottom: 40px;
+  line-height: 1.5;
+  font-weight: 400;
+  max-width: 300px;
+}
+
+.btn-scan {
+  background: var(--accent);
+  color: #0d1117;
+  border: none;
+  border-radius: 50px;
+  padding: 16px 40px;
+  font-family: var(--font);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.3px;
+  box-shadow: 0 4px 20px rgba(88,166,255,0.35);
+  animation: pulse-glow 2.5s ease-in-out infinite;
+}
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 4px 20px rgba(88,166,255,0.35); }
+  50% { box-shadow: 0 4px 32px rgba(88,166,255,0.6); }
+}
+.btn-scan:active { transform: scale(0.96); }
+
+.powered {
+  position: absolute;
+  bottom: 24px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+}
+.powered span { color: var(--accent); font-weight: 600; }
+
+/* ── Scanner screen ── */
+#screenScanner {
+  background: #000;
+  padding: 0;
+  justify-content: flex-start;
+}
+
+.scanner-header {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+}
+.scanner-logo { font-size: 1.1rem; font-weight: 800; color: #fff; }
+.scanner-logo em { color: var(--accent); font-style: normal; }
+
+.btn-back {
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #fff;
+  border-radius: 50px;
+  padding: 8px 18px;
+  font-family: var(--font);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-back:active { background: rgba(255,255,255,0.25); }
+
+#qrReader {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+/* Override html5-qrcode default styles */
+#qrReader video { object-fit: cover !important; width: 100% !important; height: 100% !important; }
+#qrReader img { display: none !important; }
+#qr-shaded-region { opacity: 0.6 !important; }
+
+.scanner-footer {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 24px;
+  background: linear-gradient(to top, rgba(0,0,0,0.75), transparent);
+  text-align: center;
+  z-index: 10;
+}
+.scanner-hint {
+  color: rgba(255,255,255,0.75);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* ── Result screen ── */
+#screenResult {
+  background: radial-gradient(ellipse at 50% 30%, rgba(63,185,80,0.1) 0%, transparent 70%),
+              var(--bg);
+}
+
+.result-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 36px 28px;
+  width: 100%;
+  max-width: 380px;
+  position: relative;
+  overflow: hidden;
+  animation: cardIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: scale(0.85) translateY(20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.result-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--green), var(--accent));
+}
+
+.result-icon {
+  width: 56px; height: 56px;
+  background: rgba(63,185,80,0.12);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.8rem;
+  margin: 0 auto 20px;
+  animation: iconPop 0.4s 0.15s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes iconPop {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.result-product-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 8px;
+  animation: fadeUp 0.4s 0.2s ease both;
+}
+
+.result-outlet-badge {
+  display: inline-block;
+  background: rgba(88,166,255,0.1);
+  color: var(--accent);
+  border: 1px solid rgba(88,166,255,0.2);
+  border-radius: 20px;
+  padding: 3px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  margin-bottom: 24px;
+  animation: fadeUp 0.4s 0.25s ease both;
+}
+
+.result-price-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+  animation: fadeUp 0.4s 0.3s ease both;
+}
+
+.result-price {
+  font-size: 4rem;
+  font-weight: 900;
+  color: var(--green);
+  letter-spacing: -2px;
+  line-height: 1;
+  margin-bottom: 20px;
+  animation: priceIn 0.5s 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes priceIn {
+  from { opacity: 0; transform: scale(0.7); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.result-divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+.result-barcode {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-family: monospace;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Auto-reset countdown */
+.countdown-wrap {
+  margin-top: 24px;
+  width: 100%;
+  max-width: 380px;
+}
+.countdown-bar {
+  height: 3px;
+  background: var(--surface2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.countdown-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  width: 100%;
+  transition: width linear;
+}
+.countdown-text {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.btn-scan-again {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 50px;
+  padding: 13px 32px;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 16px;
+  transition: all 0.2s;
+  width: 100%;
+  max-width: 380px;
+}
+.btn-scan-again:active { transform: scale(0.97); }
+
+/* ── Not found screen ── */
+#screenNotFound {
+  background: radial-gradient(ellipse at 50% 30%, rgba(248,81,73,0.08) 0%, transparent 60%), var(--bg);
+}
+.notfound-icon {
+  font-size: 4rem;
+  margin-bottom: 16px;
+  animation: shake 0.4s ease;
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+.notfound-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.notfound-sub {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+.notfound-barcode {
+  font-family: monospace;
+  font-size: 0.8rem;
+  color: var(--red);
+  background: rgba(248,81,73,0.1);
+  padding: 4px 12px;
+  border-radius: 6px;
+  margin-bottom: 32px;
+}
+
+/* ── Error screen ── */
+#screenError {
+  background: var(--bg);
+}
+.error-icon { font-size: 3rem; margin-bottom: 16px; }
+.error-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 8px; }
+.error-sub { color: var(--muted); font-size: 0.9rem; line-height: 1.5; max-width: 280px; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════
+  SCREEN 1: Welcome
+  ════════════════════════════ -->
+<div class="screen" id="screenWelcome">
+  <div class="outlet-name" id="outletLabel">Loading…</div>
+  <div class="welcome-icon">🏷️</div>
+  <h1 class="welcome-title">Welcome<br>to <span id="outletShort">Our Store</span></h1>
+  <p class="welcome-sub">Scan any product barcode to instantly check the price</p>
+  <button class="btn-scan" onclick="startScanner()">📷 Tap to Scan</button>
+  <div class="powered">Powered by <span>PriceLynk</span></div>
+</div>
+
+<!-- ════════════════════════════
+  SCREEN 2: Scanner
+  ════════════════════════════ -->
+<div class="screen hidden" id="screenScanner" style="padding:0">
+  <div class="scanner-header">
+    <div class="scanner-logo">Price<em>Lynk</em></div>
+    <button class="btn-back" onclick="stopScanner()">← Back</button>
+  </div>
+  <div id="qrReader"></div>
+  <div class="scanner-footer">
+    <div class="scanner-hint">Point camera at product barcode</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+  SCREEN 3: Result
+  ════════════════════════════ -->
+<div class="screen hidden" id="screenResult">
+  <div class="result-card">
+    <div class="result-icon">✓</div>
+    <div class="result-product-name" id="resultName">Product Name</div>
+    <div class="result-outlet-badge" id="resultOutlet">Outlet</div>
+    <div class="result-price-label">Price</div>
+    <div class="result-price" id="resultPrice">$0.00</div>
+    <hr class="result-divider" />
+    <div class="result-barcode" id="resultBarcode">Barcode</div>
+  </div>
+  <div class="countdown-wrap">
+    <div class="countdown-bar">
+      <div class="countdown-fill" id="countdownFill"></div>
+    </div>
+    <div class="countdown-text" id="countdownText">Returning in 15 seconds…</div>
+  </div>
+  <button class="btn-scan-again" onclick="goToScanner()">Scan Another</button>
+</div>
+
+<!-- ════════════════════════════
+  SCREEN 4: Not Found
+  ════════════════════════════ -->
+<div class="screen hidden" id="screenNotFound">
+  <div class="notfound-icon">🔍</div>
+  <div class="notfound-title">Product Not Found</div>
+  <div class="notfound-sub">This barcode isn't in our system</div>
+  <div class="notfound-barcode" id="notFoundBarcode">—</div>
+  <button class="btn-scan-again" onclick="goToScanner()">Try Another Scan</button>
+</div>
+
+<!-- ════════════════════════════
+  SCREEN 5: Camera Error
+  ════════════════════════════ -->
+<div class="screen hidden" id="screenError">
+  <div class="error-icon">📵</div>
+  <div class="error-title">Camera Access Required</div>
+  <p class="error-sub">Please allow camera access in your browser settings and reload the page.</p>
+  <button class="btn-scan-again" style="margin-top:24px" onclick="location.reload()">Reload Page</button>
+</div>
+
+<script>
+// ── Firebase ──
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTMwEoLdD-3bUhkO-4tANwQLbxxiJWUbU",
+  authDomain: "price-checker-v2-ba56c.firebaseapp.com",
+  projectId: "price-checker-v2-ba56c",
+  storageBucket: "price-checker-v2-ba56c.firebasestorage.app",
+  messagingSenderId: "126070612966",
+  appId: "1:126070612966:web:5d05e5f594992d3b4413de"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.firestore();
+
+// ── Outlet from URL ?outlet=outlet1 ──
+const OUTLETS = {
+  outlet1: "Clyde North",
+  outlet2: "Point Cook",
+  outlet3: "Epping",
+  outlet4: "Carrum Downs"
+};
+
+let outletId = "outlet1";
+let outletName = "Clyde North";
+let html5QrCode = null;
+let isScanning = false;
+let countdownTimer = null;
+let resetTimer = null;
+let lastScannedBarcode = null;
+
+// ── Init ──
+function init() {
+  // Read outlet from URL param
+  const params = new URLSearchParams(window.location.search);
+  const o = params.get("outlet");
+  if (o && OUTLETS[o]) {
+    outletId = o;
+    outletName = OUTLETS[o];
+  }
+
+  // Display outlet name
+  document.getElementById("outletLabel").textContent = outletName;
+  // Short name for welcome
+  const short = outletName.split("—")[0].trim() || outletName;
+  document.getElementById("outletShort").textContent = short;
+
+  // Pre-warm Firestore cache
+  prefetchProducts();
+}
+
+// Cache products in localStorage for offline use
+async function prefetchProducts() {
+  const cacheKey = "pl_c_" + outletId;
+  try {
+    const snap = await db.collection("products")
+      .where("outlet", "==", outletName)
+      .get({ source: "server" });
+    const data = {};
+    snap.docs.forEach(d => {
+      const p = d.data();
+      data[p.barcode] = p;
+    });
+    localStorage.setItem(cacheKey, JSON.stringify(data));
+  } catch {
+    // Offline — will use cache when scanning
+  }
+}
+
+// ── Scanner ──
+function startScanner() {
+  showScreen("screenScanner");
+
+  if (isScanning) return;
+  isScanning = true;
+  lastScannedBarcode = null;
+
+  html5QrCode = new Html5Qrcode("qrReader");
+
+  const config = {
+    fps: 15,
+    qrbox: { width: 260, height: 160 },
+    aspectRatio: window.innerHeight / window.innerWidth,
+    supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
+  };
+
+  html5QrCode.start(
+    { facingMode: "environment" },
+    config,
+    onScanSuccess,
+    null // suppress verbose errors
+  ).catch(err => {
+    console.error("Camera error:", err);
+    isScanning = false;
+    showScreen("screenError");
+  });
+}
+
+async function stopScanner() {
+  if (html5QrCode && isScanning) {
+    try { await html5QrCode.stop(); } catch {}
+    isScanning = false;
+  }
+  showScreen("screenWelcome");
+}
+
+async function onScanSuccess(barcode) {
+  if (!isScanning) return;
+  if (barcode === lastScannedBarcode) return; // duplicate prevention
+  lastScannedBarcode = barcode;
+
+  // Pause scanner
+  try { await html5QrCode.pause(true); } catch {}
+  isScanning = false;
+
+  // Haptic feedback
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch {}
+
+  // Lookup
+  await lookupProduct(barcode);
+}
+
+// ── Product Lookup ──
+async function lookupProduct(barcode) {
+  let product = null;
+
+  // Try Firestore first
+  try {
+    const snap = await db.collection("products")
+      .where("barcode", "==", barcode)
+      .limit(1)
+      .get();
+    if (!snap.empty) {
+      const data = snap.docs[0].data();
+      // Get price for this outlet from prices map
+      const price = data.prices ? (data.prices[outletName] || 0) : (data.price || 0);
+      product = { ...data, price, outlet: outletName };
+    }
+  } catch {
+    // Try cache
+    try {
+      const cached = localStorage.getItem("pl_c_" + outletId);
+      if (cached) {
+        const data = JSON.parse(cached);
+        product = data[barcode] || null;
+      }
+    } catch {}
+  }
+
+  if (product) {
+    showResult(product, barcode);
+  } else {
+    showNotFound(barcode);
+  }
+}
+
+// ── Show Result ──
+function showResult(product, barcode) {
+  document.getElementById("resultName").textContent = product.productName;
+  document.getElementById("resultOutlet").textContent = product.outlet;
+  document.getElementById("resultPrice").textContent = "$" + parseFloat(product.price).toFixed(2);
+  document.getElementById("resultBarcode").textContent = "Barcode: " + barcode + " · SKU: " + (product.sku || "—");
+
+  showScreen("screenResult");
+  startCountdown(15);
+}
+
+function showNotFound(barcode) {
+  document.getElementById("notFoundBarcode").textContent = barcode;
+  showScreen("screenNotFound");
+  startCountdown(8);
+}
+
+// ── Countdown ──
+function startCountdown(seconds) {
+  clearCountdown();
+  const fill = document.getElementById("countdownFill");
+  const text = document.getElementById("countdownText");
+
+  if (!fill) {
+    // not-found screen: just set auto-return
+    resetTimer = setTimeout(() => goToScanner(), seconds * 1000);
+    return;
+  }
+
+  fill.style.transition = "none";
+  fill.style.width = "100%";
+
+  let remaining = seconds;
+  let lastUpdate = Date.now();
+
+  function tick() {
+    const now = Date.now();
+    const elapsed = (now - lastUpdate) / 1000;
+    remaining -= elapsed;
+    lastUpdate = now;
+
+    if (remaining <= 0) {
+      fill.style.width = "0%";
+      if (text) text.textContent = "Scanning again…";
+      goToScanner();
+      return;
+    }
+
+    const pct = (remaining / seconds) * 100;
+    fill.style.transition = "width 0.1s linear";
+    fill.style.width = pct + "%";
+    if (text) text.textContent = `Returning in ${Math.ceil(remaining)} seconds…`;
+    countdownTimer = requestAnimationFrame(tick);
+  }
+
+  countdownTimer = requestAnimationFrame(tick);
+}
+
+function clearCountdown() {
+  if (countdownTimer) { cancelAnimationFrame(countdownTimer); countdownTimer = null; }
+  if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+}
+
+// ── Nav ──
+function goToScanner() {
+  clearCountdown();
+  showScreen("screenScanner");
+  // Resume scanner
+  if (html5QrCode) {
+    html5QrCode.resume();
+    isScanning = true;
+    lastScannedBarcode = null;
+  } else {
+    startScanner();
+  }
+}
+
+function goToWelcome() {
+  clearCountdown();
+  stopScanner();
+}
+
+// ── Screen transitions ──
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => {
+    if (s.id === id) {
+      s.classList.remove("hidden", "exit");
+    } else {
+      s.classList.add("hidden");
+    }
+  });
+}
+
+// ── Not-found screen also needs countdown ──
+// Override: attach to its btn
+document.addEventListener("DOMContentLoaded", () => {
+  const s = document.getElementById("screenNotFound");
+  // on show, start 8s countdown back to scanner
+});
+
+// Watch for screenNotFound becoming visible
+const observer = new MutationObserver(() => {
+  const nf = document.getElementById("screenNotFound");
+  if (!nf.classList.contains("hidden")) {
+    clearCountdown();
+    resetTimer = setTimeout(() => goToScanner(), 8000);
+  }
+});
+observer.observe(document.getElementById("screenNotFound"), { attributes: true, attributeFilter: ["class"] });
+
+init();
+</script>
+</body>
+</html>

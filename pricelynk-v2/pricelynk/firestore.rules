@@ -1,0 +1,25 @@
+// ================================================================
+// firestore.rules
+// Deploy with: firebase deploy --only firestore:rules
+// ================================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Products — readable by anyone (public price checker)
+    //            writeable only from admin (in production, add auth check)
+    match /products/{docId} {
+      allow read: if true;
+      // TODO: restrict writes to authenticated admin users
+      // allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if true; // Remove this line in production after adding auth
+    }
+
+    // Meta — readable by anyone, writeable by admin
+    match /_meta/{docId} {
+      allow read: if true;
+      allow write: if true; // Restrict in production
+    }
+  }
+}

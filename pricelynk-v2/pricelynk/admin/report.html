@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PriceLynk — Price Change Report</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<!-- SheetJS for Excel export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #0a0a0f;
+  --surface: #13131a;
+  --surface2: #1c1c28;
+  --border: #2a2a3d;
+  --accent: #6c63ff;
+  --text: #e8e8f0;
+  --muted: #7070a0;
+  --green: #00d4aa;
+  --red: #ff4d6d;
+  --blue: #58a6ff;
+  --orange: #ffb347;
+  --font: 'Syne', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+/* ── Header ── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 32px; border-bottom: 1px solid var(--border);
+  background: var(--surface); position: sticky; top: 0; z-index: 100;
+}
+.logo { font-size: 1.2rem; font-weight: 800; }
+.logo span { color: var(--accent); }
+.back-btn {
+  color: var(--muted); font-size: 0.85rem; font-weight: 600;
+  text-decoration: none; padding: 8px 16px;
+  border: 1px solid var(--border); border-radius: 8px;
+  transition: all 0.2s;
+}
+.back-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* ── Layout ── */
+main { padding: 32px; max-width: 1400px; margin: 0 auto; }
+h1 { font-size: 1.8rem; font-weight: 800; margin-bottom: 4px; }
+.subtitle { color: var(--muted); font-size: 0.85rem; font-family: var(--mono); margin-bottom: 28px; }
+
+/* ── Summary Cards ── */
+.summary-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px; position: relative; overflow: hidden;
+}
+.stat-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.stat-card.new::before { background: var(--blue); }
+.stat-card.up::before { background: var(--green); }
+.stat-card.down::before { background: var(--red); }
+.stat-card.total::before { background: var(--accent); }
+.stat-value { font-size: 2.2rem; font-weight: 800; margin-bottom: 4px; }
+.stat-card.new .stat-value { color: var(--blue); }
+.stat-card.up .stat-value { color: var(--green); }
+.stat-card.down .stat-value { color: var(--red); }
+.stat-card.total .stat-value { color: var(--accent); }
+.stat-label { font-size: 0.75rem; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+
+/* ── Filters ── */
+.filters-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px; margin-bottom: 24px;
+}
+.filters-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.filter-group { display: flex; flex-direction: column; gap: 6px; }
+.filter-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+select, input[type="text"], input[type="date"] {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); border-radius: 8px; padding: 9px 14px;
+  font-family: var(--mono); font-size: 0.85rem; outline: none;
+  transition: border-color 0.2s; min-width: 140px;
+}
+select:focus, input:focus { border-color: var(--accent); }
+.btn {
+  font-family: var(--font); font-weight: 700; font-size: 0.85rem;
+  padding: 9px 18px; border-radius: 8px; border: none; cursor: pointer;
+  transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #5952e6; }
+.btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn-green { background: rgba(0,212,170,0.15); color: var(--green); border: 1px solid rgba(0,212,170,0.3); }
+.btn-green:hover { background: var(--green); color: #000; }
+
+/* Quick date buttons */
+.date-quick { display: flex; gap: 6px; }
+.date-quick button {
+  font-family: var(--font); font-size: 0.78rem; font-weight: 600;
+  padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--muted); cursor: pointer;
+  transition: all 0.2s;
+}
+.date-quick button.active, .date-quick button:hover {
+  border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,0.1);
+}
+
+/* Search */
+.search-input {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); border-radius: 8px; padding: 9px 14px;
+  font-family: var(--mono); font-size: 0.85rem; outline: none;
+  transition: border-color 0.2s; width: 240px;
+}
+.search-input:focus { border-color: var(--accent); }
+
+/* ── Table ── */
+.table-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; overflow: hidden;
+}
+.table-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.table-title { font-weight: 700; font-size: 0.95rem; }
+.table-count { font-size: 0.8rem; color: var(--muted); font-family: var(--mono); }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+th {
+  background: var(--surface2); padding: 10px 16px; text-align: left;
+  font-size: 0.7rem; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--accent); font-family: var(--font);
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+  cursor: pointer; user-select: none;
+}
+th:hover { color: var(--text); }
+td {
+  padding: 11px 16px; border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-family: var(--mono); font-size: 0.82rem;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(108,99,255,0.04); }
+
+.product-name { font-family: var(--font); font-weight: 600; font-size: 0.88rem; color: var(--text); }
+
+/* Change type badges */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 0.72rem; font-weight: 700; font-family: var(--font);
+  letter-spacing: 0.5px; white-space: nowrap;
+}
+.badge-new { background: rgba(88,166,255,0.12); color: var(--blue); border: 1px solid rgba(88,166,255,0.25); }
+.badge-up { background: rgba(0,212,170,0.12); color: var(--green); border: 1px solid rgba(0,212,170,0.25); }
+.badge-down { background: rgba(255,77,109,0.12); color: var(--red); border: 1px solid rgba(255,77,109,0.25); }
+
+.price-old { color: var(--muted); text-decoration: line-through; }
+.price-new-up { color: var(--green); font-weight: 700; }
+.price-new-down { color: var(--red); font-weight: 700; }
+.price-new-new { color: var(--blue); font-weight: 700; }
+
+.change-pct { font-size: 0.72rem; opacity: 0.8; }
+.change-large { color: var(--orange) !important; }
+
+/* Empty state */
+.empty-state {
+  text-align: center; padding: 64px 20px; color: var(--muted);
+}
+.empty-icon { font-size: 3rem; margin-bottom: 12px; }
+.empty-text { font-size: 0.9rem; }
+
+/* Loading */
+.loading-row td { text-align: center; padding: 40px; color: var(--muted); }
+
+/* Toast */
+#toast {
+  position: fixed; bottom: 24px; right: 24px;
+  padding: 12px 20px; border-radius: 10px; font-weight: 600;
+  font-size: 0.88rem; opacity: 0; transform: translateY(8px);
+  transition: all 0.25s; pointer-events: none; z-index: 9999;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.success { background: #dcfce7; color: #166534; }
+#toast.error { background: #fee2e2; color: #991b1b; }
+
+@media (max-width: 768px) {
+  main { padding: 16px; }
+  .summary-row { grid-template-columns: 1fr 1fr; }
+  .filters-row { flex-direction: column; }
+  .search-input { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Price<span>Lynk</span></div>
+  <a href="index.html" class="back-btn">← Back to Upload</a>
+</header>
+
+<div id="toast"></div>
+
+<main>
+  <h1>Price Change Report</h1>
+  <p class="subtitle">// Track all price changes, new products and decreases across all outlets</p>
+
+  <!-- Summary -->
+  <div class="summary-row">
+    <div class="stat-card new">
+      <div class="stat-value" id="statNew">—</div>
+      <div class="stat-label">🔵 New Products</div>
+    </div>
+    <div class="stat-card up">
+      <div class="stat-value" id="statUp">—</div>
+      <div class="stat-label">🟢 Price Increased</div>
+    </div>
+    <div class="stat-card down">
+      <div class="stat-value" id="statDown">—</div>
+      <div class="stat-label">🔴 Price Decreased</div>
+    </div>
+    <div class="stat-card total">
+      <div class="stat-value" id="statTotal">—</div>
+      <div class="stat-label">📊 Total Changes</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-card">
+    <div class="filters-row">
+      <!-- Search -->
+      <div class="filter-group">
+        <div class="filter-label">Search</div>
+        <input type="text" class="search-input" id="searchInput" placeholder="Product name or barcode…" oninput="applyFilters()" />
+      </div>
+
+      <!-- Outlet filter -->
+      <div class="filter-group">
+        <div class="filter-label">Outlet</div>
+        <select id="filterOutlet" onchange="applyFilters()">
+          <option value="">All Outlets</option>
+          <option>Clyde North</option>
+          <option>Point Cook</option>
+          <option>Epping</option>
+          <option>Carrum Downs</option>
+        </select>
+      </div>
+
+      <!-- Change type -->
+      <div class="filter-group">
+        <div class="filter-label">Change Type</div>
+        <select id="filterType" onchange="applyFilters()">
+          <option value="">All Types</option>
+          <option value="NEW">New Product</option>
+          <option value="INCREASED">Price Increased</option>
+          <option value="DECREASED">Price Decreased</option>
+        </select>
+      </div>
+
+      <!-- Date quick -->
+      <div class="filter-group">
+        <div class="filter-label">Date</div>
+        <div class="date-quick">
+          <button onclick="setDate('today')" id="btn-today" class="active">Today</button>
+          <button onclick="setDate('yesterday')" id="btn-yesterday">Yesterday</button>
+          <button onclick="setDate('week')" id="btn-week">This Week</button>
+          <button onclick="setDate('all')" id="btn-all">All Time</button>
+        </div>
+      </div>
+
+      <!-- Custom date -->
+      <div class="filter-group">
+        <div class="filter-label">Custom From</div>
+        <input type="date" id="dateFrom" onchange="setDate('custom')" />
+      </div>
+      <div class="filter-group">
+        <div class="filter-label">Custom To</div>
+        <input type="date" id="dateTo" onchange="setDate('custom')" />
+      </div>
+
+      <!-- Actions -->
+      <div class="filter-group" style="justify-content:flex-end">
+        <div class="filter-label">&nbsp;</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" onclick="resetFilters()">Reset</button>
+          <button class="btn btn-green" onclick="exportExcel()">⬇ Export Excel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-header">
+      <div class="table-title">Price Changes</div>
+      <div class="table-count" id="tableCount">Loading…</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('productName')">Product Name ↕</th>
+            <th onclick="sortBy('barcode')">Barcode ↕</th>
+            <th onclick="sortBy('outlet')">Outlet ↕</th>
+            <th onclick="sortBy('oldPrice')">Old Price ↕</th>
+            <th onclick="sortBy('newPrice')">New Price ↕</th>
+            <th onclick="sortBy('changeType')">Change ↕</th>
+            <th>% Change</th>
+            <th onclick="sortBy('timestamp')">Date/Time ↕</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr class="loading-row"><td colspan="8">Loading data…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="emptyState" style="display:none">
+      <div class="empty-icon">📭</div>
+      <div class="empty-text">No price changes found for selected filters</div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── Firebase ──
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTMwEoLdD-3bUhkO-4tANwQLbxxiJWUbU",
+  authDomain: "price-checker-v2-ba56c.firebaseapp.com",
+  projectId: "price-checker-v2-ba56c",
+  storageBucket: "price-checker-v2-ba56c.firebasestorage.app",
+  messagingSenderId: "126070612966",
+  appId: "1:126070612966:web:6bcd88299250b2159a6c27"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.firestore();
+
+// ── State ──
+let allData = [];
+let filteredData = [];
+let sortField = 'timestamp';
+let sortDir = -1; // -1 = desc, 1 = asc
+let activeDateMode = 'today';
+
+// ── Date helpers ──
+function today() {
+  const d = new Date(); d.setHours(0,0,0,0); return d;
+}
+function yesterday() {
+  const d = today(); d.setDate(d.getDate()-1); return d;
+}
+function weekStart() {
+  const d = today(); d.setDate(d.getDate() - d.getDay()); return d;
+}
+
+function setDate(mode) {
+  activeDateMode = mode;
+  document.querySelectorAll('.date-quick button').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('btn-' + mode);
+  if (btn) btn.classList.add('active');
+
+  if (mode !== 'custom') {
+    document.getElementById('dateFrom').value = '';
+    document.getElementById('dateTo').value = '';
+  }
+  applyFilters();
+}
+
+// ── Load data ──
+async function loadData() {
+  try {
+    const snap = await db.collection("price_change_history")
+      .orderBy("timestamp", "desc")
+      .limit(5000)
+      .get();
+
+    allData = snap.docs.map(d => {
+      const data = d.data();
+      return {
+        id: d.id,
+        productName: data.productName || '',
+        barcode:     data.barcode || '',
+        sku:         data.sku || '',
+        outlet:      data.outlet || '',
+        oldPrice:    data.oldPrice || 0,
+        newPrice:    data.newPrice || 0,
+        changeType:  data.changeType || '',
+        timestamp:   data.timestamp ? data.timestamp.toDate() : new Date(),
+        uploadId:    data.uploadId || ''
+      };
+    });
+
+    applyFilters();
+  } catch (err) {
+    document.getElementById('tableBody').innerHTML =
+      `<tr class="loading-row"><td colspan="8">Error loading data: ${err.message}</td></tr>`;
+  }
+}
+
+// ── Apply filters ──
+function applyFilters() {
+  const search    = document.getElementById('searchInput').value.toLowerCase().trim();
+  const outlet    = document.getElementById('filterOutlet').value;
+  const type      = document.getElementById('filterType').value;
+  const dateFrom  = document.getElementById('dateFrom').value;
+  const dateTo    = document.getElementById('dateTo').value;
+
+  filteredData = allData.filter(row => {
+    // Search
+    if (search && !row.productName.toLowerCase().includes(search) && !row.barcode.includes(search)) return false;
+    // Outlet
+    if (outlet && row.outlet !== outlet) return false;
+    // Type
+    if (type && row.changeType !== type) return false;
+
+    // Date filter
+    const rowDate = new Date(row.timestamp); rowDate.setHours(0,0,0,0);
+    if (activeDateMode === 'today') {
+      if (rowDate.getTime() !== today().getTime()) return false;
+    } else if (activeDateMode === 'yesterday') {
+      if (rowDate.getTime() !== yesterday().getTime()) return false;
+    } else if (activeDateMode === 'week') {
+      if (rowDate < weekStart()) return false;
+    } else if (activeDateMode === 'custom') {
+      if (dateFrom && rowDate < new Date(dateFrom)) return false;
+      if (dateTo && rowDate > new Date(dateTo)) return false;
+    }
+
+    return true;
+  });
+
+  // Sort
+  filteredData.sort((a, b) => {
+    let va = a[sortField], vb = b[sortField];
+    if (va instanceof Date) return (va - vb) * sortDir;
+    if (typeof va === 'number') return (va - vb) * sortDir;
+    return String(va).localeCompare(String(vb)) * sortDir;
+  });
+
+  updateSummary();
+  renderTable();
+}
+
+// ── Summary ──
+function updateSummary() {
+  const newCount  = filteredData.filter(r => r.changeType === 'NEW').length;
+  const upCount   = filteredData.filter(r => r.changeType === 'INCREASED').length;
+  const downCount = filteredData.filter(r => r.changeType === 'DECREASED').length;
+  document.getElementById('statNew').textContent   = newCount;
+  document.getElementById('statUp').textContent    = upCount;
+  document.getElementById('statDown').textContent  = downCount;
+  document.getElementById('statTotal').textContent = filteredData.length;
+}
+
+// ── Render table ──
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+  document.getElementById('tableCount').textContent = `${filteredData.length} records`;
+
+  if (filteredData.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = filteredData.map(row => {
+    const badge = row.changeType === 'NEW'       ? `<span class="badge badge-new">🔵 New</span>` :
+                  row.changeType === 'INCREASED'  ? `<span class="badge badge-up">🟢 Increased</span>` :
+                                                    `<span class="badge badge-down">🔴 Decreased</span>`;
+
+    const oldPriceHtml = row.changeType === 'NEW'
+      ? `<span class="price-old">—</span>`
+      : `<span class="price-old">$${row.oldPrice.toFixed(2)}</span>`;
+
+    const newPriceClass = row.changeType === 'NEW' ? 'price-new-new' :
+                          row.changeType === 'INCREASED' ? 'price-new-up' : 'price-new-down';
+
+    let pctHtml = '—';
+    if (row.changeType !== 'NEW' && row.oldPrice > 0) {
+      const pct = ((row.newPrice - row.oldPrice) / row.oldPrice * 100).toFixed(1);
+      const isLarge = Math.abs(pct) >= 20;
+      pctHtml = `<span class="change-pct ${isLarge ? 'change-large' : ''}">${pct > 0 ? '+' : ''}${pct}%${isLarge ? ' ⚠️' : ''}</span>`;
+    }
+
+    const dt = new Date(row.timestamp);
+    const dateStr = dt.toLocaleDateString('en-AU', { day:'2-digit', month:'short', year:'numeric' });
+    const timeStr = dt.toLocaleTimeString('en-AU', { hour:'2-digit', minute:'2-digit' });
+
+    return `<tr>
+      <td><div class="product-name">${row.productName}</div></td>
+      <td>${row.barcode}</td>
+      <td>${row.outlet}</td>
+      <td>${oldPriceHtml}</td>
+      <td><span class="${newPriceClass}">$${row.newPrice.toFixed(2)}</span></td>
+      <td>${badge}</td>
+      <td>${pctHtml}</td>
+      <td style="color:var(--muted)">${dateStr} ${timeStr}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Sort ──
+function sortBy(field) {
+  if (sortField === field) { sortDir *= -1; }
+  else { sortField = field; sortDir = -1; }
+  applyFilters();
+}
+
+// ── Reset ──
+function resetFilters() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('filterOutlet').value = '';
+  document.getElementById('filterType').value = '';
+  document.getElementById('dateFrom').value = '';
+  document.getElementById('dateTo').value = '';
+  setDate('today');
+}
+
+// ── Export Excel ──
+function exportExcel() {
+  if (filteredData.length === 0) return toast("No data to export", "error");
+
+  const rows = filteredData.map(r => ({
+    'Product Name': r.productName,
+    'Barcode':      r.barcode,
+    'SKU':          r.sku,
+    'Outlet':       r.outlet,
+    'Old Price':    r.oldPrice,
+    'New Price':    r.newPrice,
+    'Change Type':  r.changeType,
+    '% Change':     r.changeType !== 'NEW' && r.oldPrice > 0
+                      ? ((r.newPrice - r.oldPrice) / r.oldPrice * 100).toFixed(1) + '%'
+                      : 'N/A',
+    'Date':         new Date(r.timestamp).toLocaleDateString('en-AU'),
+    'Time':         new Date(r.timestamp).toLocaleTimeString('en-AU')
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Price Changes");
+  const date = new Date().toLocaleDateString('en-AU').replace(/\//g, '-');
+  XLSX.writeFile(wb, `price-changes-${date}.xlsx`);
+  toast("Export downloaded!", "success");
+}
+
+// ── Toast ──
+let toastTimer;
+function toast(msg, type = "success") {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.className = "show " + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, 3000);
+}
+
+// ── Init ──
+loadData();
+</script>
+</body>
+</html>

@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#0f1923" />
+<title>Stock Transfer form — Sri Murugan Trading</title>
+
+<!-- React -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<!-- html5-qrcode -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<!-- SheetJS for CSV -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=Barlow:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg: #0f1923;
+  --surface: #162130;
+  --surface2: #1d2d3e;
+  --surface3: #243447;
+  --border: #2a3f55;
+  --border2: #344d66;
+  --accent: #00c896;
+  --accent2: #00a07a;
+  --accent-glow: rgba(0,200,150,0.15);
+  --blue: #3b9eff;
+  --orange: #ff8c42;
+  --red: #ff4757;
+  --yellow: #ffd32a;
+  --text: #e8f4f8;
+  --text2: #a8c4d4;
+  --muted: #5a7a94;
+  --font: 'Barlow', sans-serif;
+  --fontc: 'Barlow Condensed', sans-serif;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html { font-size: 16px; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── App Shell ── */
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+
+/* ── Topbar ── */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  gap: 12px;
+}
+.topbar-logo {
+  font-family: var(--fontc);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.topbar-logo span { color: var(--accent); }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+
+/* ── Session Bar ── */
+.session-bar {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.session-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.session-name {
+  font-family: var(--fontc);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-meta { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.offline-badge {
+  background: rgba(255,71,87,0.15);
+  border: 1px solid rgba(255,71,87,0.3);
+  color: var(--red);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.online-badge {
+  background: rgba(0,200,150,0.1);
+  border: 1px solid rgba(0,200,150,0.25);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* ── Main Layout ── */
+.main { flex: 1; padding: 16px; max-width: 800px; margin: 0 auto; width: 100%; }
+
+/* ── Buttons ── */
+.btn {
+  font-family: var(--fontc);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.5px;
+  padding: 11px 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 44px;
+}
+.btn-primary { background: var(--accent); color: #0f1923; }
+.btn-primary:hover { background: #00dfa8; transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); }
+.btn-ghost { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger { background: rgba(255,71,87,0.12); color: var(--red); border: 1px solid rgba(255,71,87,0.25); }
+.btn-danger:hover { background: var(--red); color: #fff; }
+.btn-blue { background: rgba(59,158,255,0.12); color: var(--blue); border: 1px solid rgba(59,158,255,0.25); }
+.btn-blue:hover { background: var(--blue); color: #fff; }
+.btn-sm { padding: 7px 12px; font-size: 0.82rem; min-height: 36px; }
+.btn-lg { padding: 14px 24px; font-size: 1.1rem; min-height: 52px; width: 100%; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.card-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-title {
+  font-family: var(--fontc);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.card-body { padding: 16px; }
+
+/* ── Inputs ── */
+.input-group { margin-bottom: 12px; }
+.input-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="search"],
+select,
+textarea {
+  width: 100%;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-family: var(--font);
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  min-height: 48px;
+  -webkit-appearance: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,200,150,0.12);
+}
+input::placeholder { color: var(--muted); }
+
+/* ── Search Bar ── */
+.search-wrap { position: relative; }
+.search-icon {
+  position: absolute;
+  left: 14px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 1rem;
+  pointer-events: none;
+}
+.search-input { padding-left: 42px !important; font-size: 1.05rem !important; }
+.search-clear {
+  position: absolute;
+  right: 14px; top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1.1rem;
+  padding: 4px;
+  line-height: 1;
+}
+
+/* ── Search Results ── */
+.search-results {
+  background: var(--surface2);
+  border: 1.5px solid var(--border2);
+  border-radius: var(--radius-sm);
+  margin-top: 6px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.search-result-item {
+  padding: 12px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background 0.1s;
+  min-height: 58px;
+}
+.search-result-item:last-child { border-bottom: none; }
+.search-result-item:active { background: var(--accent-glow); }
+.result-name { font-weight: 600; font-size: 0.92rem; line-height: 1.2; }
+.result-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.result-arrow { color: var(--accent); font-size: 1rem; margin-left: auto; flex-shrink: 0; }
+.no-results { padding: 20px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+
+/* ── Entry Form ── */
+.entry-form {
+  background: var(--surface);
+  border: 1.5px solid var(--border2);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.entry-form-product {
+  background: var(--surface2);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.entry-product-name { font-weight: 700; font-size: 1rem; flex: 1; }
+.entry-product-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.entry-form-fields { padding: 14px; }
+.entry-fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.entry-form-actions { padding: 0 14px 14px; display: flex; gap: 8px; }
+
+/* ── Stock List ── */
+.stock-list { }
+.stock-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  transition: border-color 0.2s;
+}
+.stock-item:active { border-color: var(--border2); }
+.stock-item-info { flex: 1; min-width: 0; }
+.stock-item-name { font-weight: 700; font-size: 0.95rem; line-height: 1.3; }
+.stock-item-meta { font-size: 0.75rem; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; }
+.stock-item-meta span { display: flex; align-items: center; gap: 3px; }
+.stock-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.batch-badge {
+  display: inline-block;
+  background: rgba(59,158,255,0.12);
+  border: 1px solid rgba(59,158,255,0.25);
+  color: var(--blue);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  font-family: var(--fontc);
+}
+.expiry-warn { color: var(--orange) !important; }
+.expiry-expired { color: var(--red) !important; }
+
+/* ── Summary Row ── */
+.summary-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.summary-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  text-align: center;
+}
+.summary-value {
+  font-family: var(--fontc);
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+.summary-label { font-size: 0.7rem; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ── Session Screen ── */
+.session-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 56px);
+  padding: 24px;
+  text-align: center;
+}
+.session-icon { font-size: 3rem; margin-bottom: 16px; }
+.session-title { font-family: var(--fontc); font-size: 1.8rem; font-weight: 800; margin-bottom: 8px; }
+.session-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 28px; line-height: 1.5; }
+.session-form { width: 100%; max-width: 400px; }
+.session-list { width: 100%; max-width: 400px; margin-top: 20px; }
+.session-list-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: border-color 0.2s;
+  text-align: left;
+}
+.session-list-item:active { border-color: var(--accent); }
+.sli-name { font-weight: 700; font-size: 0.95rem; }
+.sli-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.sli-count { background: var(--accent); color: #0f1923; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-left: auto; flex-shrink: 0; }
+
+/* ── Scanner ── */
+.scanner-wrap {
+  background: #000;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: 12px;
+  position: relative;
+}
+#qr-reader { width: 100%; }
+#qr-reader video { object-fit: cover !important; width: 100% !important; }
+#qr-reader img { display: none !important; }
+
+/* ── Edit modal ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 200;
+  display: flex; align-items: flex-end;
+  padding: 16px;
+}
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 20px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.modal-title {
+  font-family: var(--fontc);
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin-bottom: 16px;
+  color: var(--accent);
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 24px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  opacity: 0;
+  transition: all 0.25s;
+  pointer-events: none;
+  z-index: 999;
+  white-space: nowrap;
+  max-width: 90vw;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.success { background: var(--accent); color: #0f1923; border-color: var(--accent); }
+.toast.error { background: var(--red); color: #fff; border-color: var(--red); }
+.toast.warn { background: var(--orange); color: #0f1923; border-color: var(--orange); }
+
+/* ── Tab Bar ── */
+.tab-bar {
+  display: flex;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  margin-bottom: 16px;
+}
+.tab-btn {
+  flex: 1; padding: 9px; border: none; background: none;
+  font-family: var(--fontc); font-size: 0.88rem; font-weight: 700;
+  color: var(--muted); cursor: pointer; border-radius: 7px;
+  transition: all 0.15s; letter-spacing: 0.3px;
+}
+.tab-btn.active { background: var(--surface); color: var(--accent); }
+
+/* ── Divider ── */
+.divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+/* ── Filter row ── */
+.filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.filter-chip {
+  padding: 6px 12px; border-radius: 20px;
+  font-size: 0.78rem; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--muted); cursor: pointer; transition: all 0.15s;
+}
+.filter-chip.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+/* ── Empty state ── */
+.empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+.empty-icon { font-size: 2.5rem; margin-bottom: 8px; }
+.empty-text { font-size: 0.9rem; line-height: 1.5; }
+
+/* ── Loading spinner ── */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Highlight ── */
+mark { background: rgba(0,200,150,0.2); color: var(--accent); border-radius: 2px; padding: 0 1px; }
+
+@media (min-width: 600px) {
+  .entry-fields-row { grid-template-columns: 1fr 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+// ══════════════════════════════════════
+// FIREBASE CONFIG
+// ══════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTMwEoLdD-3bUhkO-4tANwQLbxxiJWUbU",
+  authDomain: "price-checker-v2-ba56c.firebaseapp.com",
+  projectId: "price-checker-v2-ba56c",
+  storageBucket: "price-checker-v2-ba56c.firebasestorage.app",
+  messagingSenderId: "126070612966",
+  appId: "1:126070612966:web:6bcd88299250b2159a6c27"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.firestore();
+
+const OUTLETS = ['Clyde North', 'Point Cook', 'Epping', 'Carrum Downs'];
+
+// ══════════════════════════════════════
+// INDEXEDDB LAYER
+// ══════════════════════════════════════
+const DB_NAME = 'DairyStockTake';
+const DB_VERSION = 1;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('sessions')) {
+        db.createObjectStore('sessions', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('entries')) {
+        const store = db.createObjectStore('entries', { keyPath: 'id' });
+        store.createIndex('sessionId', 'sessionId', { unique: false });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGet(storeName, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGetAll(storeName) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGetByIndex(storeName, indexName, value) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).index(indexName).getAll(value);
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbPut(storeName, obj) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const req = tx.objectStore(storeName).put(obj);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbDelete(storeName, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const req = tx.objectStore(storeName).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// ══════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function formatDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d + 'T00:00:00');
+  return dt.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+function daysUntilExpiry(d) {
+  if (!d) return null;
+  const now = new Date(); now.setHours(0,0,0,0);
+  const exp = new Date(d + 'T00:00:00');
+  return Math.round((exp - now) / (1000 * 60 * 60 * 24));
+}
+function expiryClass(d) {
+  const days = daysUntilExpiry(d);
+  if (days === null) return '';
+  if (days < 0) return 'expiry-expired';
+  if (days <= 3) return 'expiry-warn';
+  return '';
+}
+function highlight(text, query) {
+  if (!query || !text) return text;
+  const re = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  return text.replace(re, '<mark>$1</mark>');
+}
+
+// ══════════════════════════════════════
+// TOAST HOOK
+// ══════════════════════════════════════
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const el = document.getElementById('global-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `toast show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 2800);
+}
+
+// ══════════════════════════════════════
+// FIREBASE PRODUCT SEARCH
+// ══════════════════════════════════════
+let productCache = null;
+async function loadProductCache() {
+  if (productCache) return productCache;
+  try {
+    const snap = await db.collection('products').get();
+    productCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    return productCache;
+  } catch {
+    return [];
+  }
+}
+
+function searchProducts(query, limit = 10) {
+  if (!productCache || !query) return [];
+  const q = query.toLowerCase().trim();
+  return productCache
+    .filter(p =>
+      (p.productName || '').toLowerCase().includes(q) ||
+      (p.barcode || '').includes(q) ||
+      (p.sku || '').toLowerCase().includes(q)
+    )
+    .slice(0, limit);
+}
+
+// ══════════════════════════════════════
+// MAIN APP
+// ══════════════════════════════════════
+const { useState, useEffect, useRef, useCallback } = React;
+
+function App() {
+  const [screen, setScreen] = useState('sessions'); // sessions | stocktake
+  const [session, setSession] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    loadSessions();
+    loadProductCache();
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => { window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
+  }, []);
+
+  async function loadSessions() {
+    const all = await dbGetAll('sessions');
+    setSessions(all.sort((a, b) => b.createdAt - a.createdAt));
+  }
+
+  function openSession(s) {
+    setSession(s);
+    setScreen('stocktake');
+  }
+
+  async function createSession(name, store, staff) {
+    const s = {
+      id: genId(),
+      name,
+      store,
+      staff,
+      createdAt: Date.now(),
+      entryCount: 0,
+    };
+    await dbPut('sessions', s);
+    await loadSessions();
+    openSession(s);
+  }
+
+  async function updateSessionCount(sessionId, count) {
+    const s = await dbGet('sessions', sessionId);
+    if (s) { s.entryCount = count; await dbPut('sessions', s); }
+    loadSessions();
+  }
+
+  async function deleteSession(id, e) {
+    e.stopPropagation();
+    if (!confirm('Delete this session and all its entries?')) return;
+    const entries = await dbGetByIndex('entries', 'sessionId', id);
+    for (const en of entries) await dbDelete('entries', en.id);
+    await dbDelete('sessions', id);
+    loadSessions();
+    showToast('Session deleted', 'warn');
+  }
+
+  return (
+    <div>
+      <Topbar isOnline={isOnline} session={session} onBack={() => { setScreen('sessions'); setSession(null); }} screen={screen} />
+      {screen === 'sessions' && (
+        <SessionsScreen sessions={sessions} onCreate={createSession} onOpen={openSession} onDelete={deleteSession} />
+      )}
+      {screen === 'stocktake' && session && (
+        <StockTakeScreen session={session} isOnline={isOnline} onUpdateCount={updateSessionCount} />
+      )}
+      <div id="global-toast" className="toast"></div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// TOPBAR
+// ══════════════════════════════════════
+function Topbar({ isOnline, session, onBack, screen }) {
+  return (
+    <div className="topbar">
+      <div className="topbar-logo">
+        <span>SMT</span> Stock Transfer Form
+      </div>
+      <div className="topbar-right">
+        <span className={isOnline ? 'online-badge' : 'offline-badge'}>
+          {isOnline ? '● Online' : '● Offline'}
+        </span>
+        {screen === 'stocktake' && (
+          <button className="btn btn-ghost btn-sm" onClick={onBack}>← Sessions</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// SESSIONS SCREEN
+// ══════════════════════════════════════
+function SessionsScreen({ sessions, onCreate, onOpen, onDelete }) {
+  const [name, setName] = useState('');
+  const [store, setStore] = useState('');
+  const [staff, setStaff] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const weekNum = Math.ceil((new Date() - new Date(new Date().getFullYear(), 0, 1)) / (7 * 24 * 60 * 60 * 1000));
+  const defaultName = ` Stock Transfer – Week ${weekNum}`;
+
+  async function handleCreate() {
+    const n = name.trim() || defaultName;
+    if (!store) { showToast('Please select a store', 'error'); return; }
+    if (!staff.trim()) { showToast('Please enter staff name', 'error'); return; }
+    setCreating(true);
+    await onCreate(n, store, staff.trim());
+    setCreating(false);
+    setName(''); setStore(''); setStaff('');
+  }
+
+  return (
+    <div className="main">
+      <div style={{ marginBottom: 24, marginTop: 8 }}>
+        <div style={{ fontFamily: 'var(--fontc)', fontSize: '1.6rem', fontWeight: 800, marginBottom: 4 }}>Stock Take Sessions</div>
+        <div style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Create a new session or resume an existing one</div>
+      </div>
+
+      {/* New Session */}
+      <div className="card">
+        <div className="card-header">
+          <div className="card-title">New Session</div>
+        </div>
+        <div className="card-body">
+          <div className="input-group">
+            <label className="input-label">Session Name</label>
+            <input type="text" value={name} onChange={e => setName(e.target.value)}
+              placeholder={defaultName} />
+          </div>
+          <div className="input-group">
+            <label className="input-label">Store / Outlet</label>
+            <select value={store} onChange={e => setStore(e.target.value)}>
+              <option value="">— Select outlet —</option>
+              {OUTLETS.map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </div>
+          <div className="input-group" style={{ marginBottom: 0 }}>
+            <label className="input-label">Staff Name</label>
+            <input type="text" value={staff} onChange={e => setStaff(e.target.value)}
+              placeholder="Your name" />
+          </div>
+        </div>
+        <div style={{ padding: '0 16px 16px' }}>
+          <button className="btn btn-primary btn-lg" onClick={handleCreate} disabled={creating}>
+            {creating ? <><span className="spinner"></span> Creating…</> : '+ Start New Session'}
+          </button>
+        </div>
+      </div>
+
+      {/* Existing Sessions */}
+      {sessions.length > 0 && (
+        <div>
+          <div style={{ fontFamily: 'var(--fontc)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 10 }}>
+            Recent Sessions
+          </div>
+          {sessions.map(s => (
+            <div key={s.id} className="session-list-item" onClick={() => onOpen(s)}>
+              <div style={{ fontSize: '1.4rem' }}>📋</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="sli-name">{s.name}</div>
+                <div className="sli-meta">{s.store} · {s.staff} · {new Date(s.createdAt).toLocaleDateString('en-AU')}</div>
+              </div>
+              <div className="sli-count">{s.entryCount || 0}</div>
+              <button className="btn btn-danger btn-sm" onClick={e => onDelete(s.id, e)} style={{ padding: '6px 8px' }}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// STOCK TAKE SCREEN
+// ══════════════════════════════════════
+function StockTakeScreen({ session, isOnline, onUpdateCount }) {
+  const [tab, setTab] = useState('entry'); // entry | list | export
+  const [entries, setEntries] = useState([]);
+  const [editEntry, setEditEntry] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [qty, setQty] = useState('');
+  const [expiry, setExpiry] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
+  const [listFilter, setListFilter] = useState('all');
+  const [listSearch, setListSearch] = useState('');
+  const searchTimer = useRef(null);
+  const qtyRef = useRef(null);
+  const scannerRef = useRef(null);
+
+  useEffect(() => {
+    loadEntries();
+  }, [session.id]);
+
+  async function loadEntries() {
+    const all = await dbGetByIndex('entries', 'sessionId', session.id);
+    setEntries(all.sort((a, b) => b.timestamp - a.timestamp));
+    onUpdateCount(session.id, all.length);
+  }
+
+  // ── Search ──
+  useEffect(() => {
+    clearTimeout(searchTimer.current);
+    if (!searchQuery.trim()) { setSearchResults([]); return; }
+    setSearching(true);
+    searchTimer.current = setTimeout(() => {
+      const results = searchProducts(searchQuery);
+      setSearchResults(results);
+      setSearching(false);
+    }, 100);
+  }, [searchQuery]);
+
+  function selectProduct(p) {
+    setSelectedProduct(p);
+    setSearchQuery('');
+    setSearchResults([]);
+    setTimeout(() => qtyRef.current?.focus(), 100);
+  }
+
+  function clearProduct() {
+    setSelectedProduct(null);
+    setQty('');
+    setExpiry('');
+    setSearchQuery('');
+  }
+
+  // ── Batch code ──
+  function generateBatchCode(barcode, expiryDate) {
+    const existing = entries.filter(e => e.barcode === barcode);
+    const matchingExpiry = existing.find(e => e.expiry === expiryDate);
+    if (matchingExpiry) return matchingExpiry.batchCode;
+    const num = existing.length + 1;
+    return `B${String(num).padStart(3, '0')}`;
+  }
+
+  // ── Duplicate expiry check ──
+  function checkDuplicateExpiry(barcode, expiryDate, excludeId = null) {
+    return entries.some(e => e.barcode === barcode && e.expiry === expiryDate && e.id !== excludeId);
+  }
+
+  // ── Save entry ──
+  async function saveEntry() {
+    if (!selectedProduct) { showToast('Select a product first', 'error'); return; }
+    if (!qty || isNaN(qty) || Number(qty) <= 0) { showToast('Enter a valid quantity', 'error'); return; }
+    if (!expiry) { showToast('Enter expiry date', 'error'); return; }
+
+    const isDuplicate = checkDuplicateExpiry(selectedProduct.barcode, expiry);
+    if (isDuplicate) {
+      if (!confirm(`⚠️ ${selectedProduct.productName} with expiry ${formatDate(expiry)} already exists. Add anyway?`)) return;
+    }
+
+    const batchCode = generateBatchCode(selectedProduct.barcode, expiry);
+    const entry = {
+      id: genId(),
+      sessionId: session.id,
+      productName: selectedProduct.productName || '',
+      sku: selectedProduct.sku || '',
+      barcode: selectedProduct.barcode || '',
+      quantity: Number(qty),
+      expiry,
+      batchCode,
+      timestamp: Date.now(),
+      staff: session.staff,
+      store: session.store,
+    };
+
+    await dbPut('entries', entry);
+    await loadEntries();
+    showToast(`✓ ${entry.productName} saved — ${entry.batchCode}`, 'success');
+
+    // Reset form but keep product selected for quick re-entry
+    setQty('');
+    setExpiry('');
+    try { if (navigator.vibrate) navigator.vibrate(50); } catch {}
+  }
+
+  // ── Delete entry ──
+  async function deleteEntry(id) {
+    if (!confirm('Remove this entry?')) return;
+    await dbDelete('entries', id);
+    await loadEntries();
+    showToast('Entry removed', 'warn');
+  }
+
+  // ── Edit entry ──
+  async function saveEdit(updated) {
+    await dbPut('entries', updated);
+    await loadEntries();
+    setEditEntry(null);
+    showToast('Entry updated', 'success');
+  }
+
+  // ── Scanner ──
+  function startScanner() {
+    setShowScanner(true);
+    setTimeout(() => {
+      try {
+        scannerRef.current = new Html5Qrcode('qr-reader');
+        scannerRef.current.start(
+          { facingMode: 'environment' },
+          { fps: 15, qrbox: { width: 250, height: 120 } },
+          (code) => {
+            stopScanner();
+            setSearchQuery(code);
+          },
+          null
+        ).catch(() => setShowScanner(false));
+      } catch { setShowScanner(false); }
+    }, 200);
+  }
+
+  function stopScanner() {
+    if (scannerRef.current) {
+      try { scannerRef.current.stop(); } catch {}
+      scannerRef.current = null;
+    }
+    setShowScanner(false);
+  }
+
+  // ── Filtered list ──
+  const filteredEntries = entries.filter(e => {
+    const matchesSearch = !listSearch ||
+      e.productName.toLowerCase().includes(listSearch.toLowerCase()) ||
+      e.barcode.includes(listSearch) ||
+      e.batchCode.toLowerCase().includes(listSearch.toLowerCase());
+    if (!matchesSearch) return false;
+    if (listFilter === 'expiring') return daysUntilExpiry(e.expiry) !== null && daysUntilExpiry(e.expiry) <= 3;
+    if (listFilter === 'expired') return daysUntilExpiry(e.expiry) !== null && daysUntilExpiry(e.expiry) < 0;
+    return true;
+  });
+
+  // ── Stats ──
+  const totalQty = entries.reduce((s, e) => s + e.quantity, 0);
+  const uniqueProducts = new Set(entries.map(e => e.barcode)).size;
+  const expiringCount = entries.filter(e => { const d = daysUntilExpiry(e.expiry); return d !== null && d <= 3; }).length;
+
+  // ── PDF Export ──
+  async function exportPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+    const pageW = doc.internal.pageSize.getWidth();
+    let y = 20;
+
+    // Header
+    doc.setFillColor(0, 200, 150);
+    doc.rect(0, 0, pageW, 18, 'F');
+    doc.setTextColor(15, 25, 35);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('Sri Murugan Trading — Stock Transfer Report', 14, 12);
+
+    y = 24;
+    doc.setTextColor(80, 80, 80);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text(`Session: ${session.name}`, 14, y); y += 5;
+    doc.text(`Store: ${session.store}   |   Staff: ${session.staff}   |   Date: ${new Date().toLocaleDateString('en-AU')}`, 14, y); y += 5;
+    doc.text(`Total Products: ${uniqueProducts}   |   Total Quantity: ${totalQty}   |   Entries: ${entries.length}`, 14, y); y += 8;
+
+    // Group by product name, sort by expiry
+    const grouped = {};
+    [...entries]
+      .sort((a, b) => (a.expiry || '').localeCompare(b.expiry || ''))
+      .forEach(e => {
+        if (!grouped[e.barcode]) grouped[e.barcode] = [];
+        grouped[e.barcode].push(e);
+      });
+
+    const rows = [];
+    Object.values(grouped).forEach(group => {
+      group.forEach((e, i) => {
+        rows.push([
+          i === 0 ? e.productName : '',
+          i === 0 ? e.sku : '',
+          i === 0 ? e.barcode : '',
+          e.quantity,
+          formatDate(e.expiry),
+          e.batchCode,
+        ]);
+      });
+    });
+
+    doc.autoTable({
+      startY: y,
+      head: [['Product Name', 'SKU', 'Barcode', 'Qty', 'Expiry Date', 'Batch']],
+      body: rows,
+      styles: { fontSize: 8, cellPadding: 3 },
+      headStyles: { fillColor: [0, 200, 150], textColor: [15, 25, 35], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        0: { cellWidth: 55 },
+        1: { cellWidth: 20 },
+        2: { cellWidth: 35 },
+        3: { cellWidth: 12, halign: 'center' },
+        4: { cellWidth: 30, halign: 'center' },
+        5: { cellWidth: 18, halign: 'center' },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    // Footer
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(7);
+      doc.setTextColor(150);
+      doc.text(`Page ${i} of ${pageCount}  —  Generated ${new Date().toLocaleString('en-AU')}`, 14, doc.internal.pageSize.getHeight() - 8);
+    }
+
+    doc.save(`StockTake_${session.store.replace(/\s/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`);
+    showToast('PDF downloaded!', 'success');
+  }
+
+  // ── CSV Export ──
+  function exportCSV() {
+    const rows = entries.map(e => ({
+      'Product Name': e.productName,
+      'SKU': e.sku,
+      'Barcode': e.barcode,
+      'Quantity': e.quantity,
+      'Expiry Date': formatDate(e.expiry),
+      'Batch Code': e.batchCode,
+      'Timestamp': new Date(e.timestamp).toLocaleString('en-AU'),
+      'Staff': e.staff,
+      'Store': e.store,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Stock Take');
+    XLSX.writeFile(wb, `StockTake_${session.store.replace(/\s/g,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    showToast('CSV downloaded!', 'success');
+  }
+
+  return (
+    <div className="main">
+      {/* Session info bar */}
+      <div className="session-bar" style={{ margin: '0 -16px', marginBottom: 16, padding: '10px 16px' }}>
+        <div className="session-info">
+          <div>
+            <div className="session-name">{session.name}</div>
+            <div className="session-meta">{session.store} · {session.staff}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="summary-row">
+        <div className="summary-box">
+          <div className="summary-value">{entries.length}</div>
+          <div className="summary-label">Entries</div>
+        </div>
+        <div className="summary-box">
+          <div className="summary-value">{uniqueProducts}</div>
+          <div className="summary-label">Products</div>
+        </div>
+        <div className="summary-box">
+          <div className="summary-value" style={{ color: expiringCount > 0 ? 'var(--orange)' : 'var(--accent)' }}>{expiringCount}</div>
+          <div className="summary-label">Expiring ≤3d</div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="tab-bar">
+        <button className={`tab-btn ${tab === 'entry' ? 'active' : ''}`} onClick={() => setTab('entry')}>+ Entry</button>
+        <button className={`tab-btn ${tab === 'list' ? 'active' : ''}`} onClick={() => setTab('list')}>📋 List ({entries.length})</button>
+        <button className={`tab-btn ${tab === 'export' ? 'active' : ''}`} onClick={() => setTab('export')}>📤 Export</button>
+      </div>
+
+      {/* ── TAB: ENTRY ── */}
+      {tab === 'entry' && (
+        <div>
+          {/* Scanner */}
+          {showScanner && (
+            <div className="card" style={{ marginBottom: 12 }}>
+              <div className="card-header">
+                <div className="card-title">Scanning…</div>
+                <button className="btn btn-ghost btn-sm" onClick={stopScanner}>Stop</button>
+              </div>
+              <div className="scanner-wrap">
+                <div id="qr-reader"></div>
+              </div>
+            </div>
+          )}
+
+          {/* Search */}
+          {!selectedProduct && (
+            <div className="card">
+              <div className="card-header">
+                <div className="card-title">Search Product</div>
+                <button className="btn btn-ghost btn-sm" onClick={showScanner ? stopScanner : startScanner}>
+                  {showScanner ? '⏹ Stop Scan' : '📷 Scan'}
+                </button>
+              </div>
+              <div className="card-body" style={{ paddingBottom: searchResults.length > 0 ? 0 : 16 }}>
+                <div className="search-wrap">
+                  <span className="search-icon">🔍</span>
+                  <input
+                    type="search"
+                    className="search-input"
+                    placeholder="Product name, SKU or barcode…"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    autoComplete="off"
+                    autoCorrect="off"
+                  />
+                  {searchQuery && (
+                    <button className="search-clear" onClick={() => setSearchQuery('')}>✕</button>
+                  )}
+                </div>
+                {searching && <div style={{ textAlign: 'center', padding: 12 }}><span className="spinner"></span></div>}
+                {searchResults.length > 0 && (
+                  <div className="search-results" style={{ margin: '8px -16px -1px', borderRadius: '0 0 11px 11px' }}>
+                    {searchResults.map(p => (
+                      <div key={p.id} className="search-result-item" onClick={() => selectProduct(p)}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="result-name" dangerouslySetInnerHTML={{ __html: highlight(p.productName, searchQuery) }} />
+                          <div className="result-meta">SKU: {p.sku} · {p.barcode}</div>
+                        </div>
+                        <div className="result-arrow">→</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {searchQuery && !searching && searchResults.length === 0 && (
+                  <div className="no-results">No products found for "{searchQuery}"</div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Entry Form */}
+          {selectedProduct && (
+            <div className="entry-form">
+              <div className="entry-form-product">
+                <div style={{ flex: 1 }}>
+                  <div className="entry-product-name">{selectedProduct.productName}</div>
+                  <div className="entry-product-meta">SKU: {selectedProduct.sku} · {selectedProduct.barcode}</div>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={clearProduct}>✕</button>
+              </div>
+              <div className="entry-form-fields">
+                <div className="entry-fields-row">
+                  <div className="input-group" style={{ marginBottom: 0 }}>
+                    <label className="input-label">Quantity</label>
+                    <input
+                      ref={qtyRef}
+                      type="number"
+                      value={qty}
+                      onChange={e => setQty(e.target.value)}
+                      placeholder="0"
+                      min="1"
+                      inputMode="numeric"
+                      style={{ fontSize: '1.3rem', fontWeight: 700, textAlign: 'center' }}
+                    />
+                  </div>
+                  <div className="input-group" style={{ marginBottom: 0 }}>
+                    <label className="input-label">Expiry Date</label>
+                    <input
+                      type="date"
+                      value={expiry}
+                      onChange={e => setExpiry(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="entry-form-actions">
+                <button className="btn btn-primary" style={{ flex: 1, fontSize: '1rem' }} onClick={saveEntry}>
+                  ✓ Save Entry
+                </button>
+                <button className="btn btn-ghost" onClick={clearProduct}>Cancel</button>
+              </div>
+            </div>
+          )}
+
+          {/* Recent entries preview */}
+          {entries.length > 0 && (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <div style={{ fontFamily: 'var(--fontc)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--muted)' }}>
+                  Recent Entries
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={() => setTab('list')}>View All →</button>
+              </div>
+              {entries.slice(0, 5).map(e => <EntryItem key={e.id} entry={e} onDelete={deleteEntry} onEdit={setEditEntry} />)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── TAB: LIST ── */}
+      {tab === 'list' && (
+        <div>
+          <div className="search-wrap" style={{ marginBottom: 12 }}>
+            <span className="search-icon">🔍</span>
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Filter by product, barcode, batch…"
+              value={listSearch}
+              onChange={e => setListSearch(e.target.value)}
+            />
+            {listSearch && <button className="search-clear" onClick={() => setListSearch('')}>✕</button>}
+          </div>
+
+          <div className="filter-row">
+            {[['all', 'All'], ['expiring', '⚠️ Expiring'], ['expired', '❌ Expired']].map(([v, l]) => (
+              <div key={v} className={`filter-chip ${listFilter === v ? 'active' : ''}`} onClick={() => setListFilter(v)}>{l}</div>
+            ))}
+          </div>
+
+          {filteredEntries.length === 0 ? (
+            <div className="empty">
+              <div className="empty-icon">📭</div>
+              <div className="empty-text">No entries found</div>
+            </div>
+          ) : (
+            filteredEntries.map(e => <EntryItem key={e.id} entry={e} onDelete={deleteEntry} onEdit={setEditEntry} />)
+          )}
+        </div>
+      )}
+
+      {/* ── TAB: EXPORT ── */}
+      {tab === 'export' && (
+        <div>
+          <div className="card">
+            <div className="card-header"><div className="card-title">Export Report</div></div>
+            <div className="card-body">
+              <div style={{ color: 'var(--text2)', fontSize: '0.9rem', marginBottom: 16, lineHeight: 1.6 }}>
+                Export <strong style={{ color: 'var(--accent)' }}>{entries.length} entries</strong> for <strong style={{ color: 'var(--accent)' }}>{session.name}</strong>.
+                Products are grouped and sorted by expiry date.
+              </div>
+
+              <div style={{ display: 'grid', gap: 10 }}>
+                <button className="btn btn-primary btn-lg" onClick={exportPDF}>
+                  📄 Download PDF Report
+                </button>
+                <button className="btn btn-blue btn-lg" onClick={exportCSV}>
+                  📊 Download Excel / CSV
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header"><div className="card-title">Session Summary</div></div>
+            <div className="card-body">
+              {[
+                ['Session', session.name],
+                ['Store', session.store],
+                ['Staff', session.staff],
+                ['Total Entries', entries.length],
+                ['Unique Products', uniqueProducts],
+                ['Total Quantity', totalQty],
+                ['Expiring (≤3 days)', expiringCount],
+                ['Created', new Date(session.createdAt).toLocaleString('en-AU')],
+              ].map(([label, value]) => (
+                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: '0.88rem' }}>
+                  <span style={{ color: 'var(--muted)' }}>{label}</span>
+                  <span style={{ fontWeight: 600 }}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editEntry && (
+        <EditModal entry={editEntry} onSave={saveEdit} onClose={() => setEditEntry(null)} />
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// ENTRY ITEM
+// ══════════════════════════════════════
+function EntryItem({ entry, onDelete, onEdit }) {
+  const days = daysUntilExpiry(entry.expiry);
+  const cls = expiryClass(entry.expiry);
+  return (
+    <div className="stock-item">
+      <div className="stock-item-info">
+        <div className="stock-item-name">{entry.productName}</div>
+        <div className="stock-item-meta">
+          <span>📦 Qty: <strong style={{ color: 'var(--text)' }}>{entry.quantity}</strong></span>
+          <span className={cls}>
+            📅 {formatDate(entry.expiry)}
+            {days !== null && days <= 7 && (
+              <strong> ({days < 0 ? 'EXPIRED' : days === 0 ? 'TODAY' : `${days}d`})</strong>
+            )}
+          </span>
+          <span><span className="batch-badge">{entry.batchCode}</span></span>
+          <span style={{ color: 'var(--muted)' }}>SKU: {entry.sku}</span>
+        </div>
+      </div>
+      <div className="stock-item-actions">
+        <button className="btn btn-ghost btn-sm" onClick={() => onEdit(entry)} style={{ padding: '6px 8px' }}>✏️</button>
+        <button className="btn btn-danger btn-sm" onClick={() => onDelete(entry.id)} style={{ padding: '6px 8px' }}>✕</button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// EDIT MODAL
+// ══════════════════════════════════════
+function EditModal({ entry, onSave, onClose }) {
+  const [qty, setQty] = useState(String(entry.quantity));
+  const [expiry, setExpiry] = useState(entry.expiry);
+
+  function handleSave() {
+    if (!qty || isNaN(qty) || Number(qty) <= 0) { showToast('Enter valid quantity', 'error'); return; }
+    if (!expiry) { showToast('Enter expiry date', 'error'); return; }
+    onSave({ ...entry, quantity: Number(qty), expiry });
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-title">Edit Entry</div>
+        <div style={{ fontWeight: 600, marginBottom: 14, fontSize: '0.95rem' }}>{entry.productName}</div>
+        <div style={{ color: 'var(--muted)', fontSize: '0.8rem', marginBottom: 16 }}>
+          Batch: {entry.batchCode} · SKU: {entry.sku}
+        </div>
+        <div className="input-group">
+          <label className="input-label">Quantity</label>
+          <input type="number" value={qty} onChange={e => setQty(e.target.value)} min="1" inputMode="numeric" />
+        </div>
+        <div className="input-group">
+          <label className="input-label">Expiry Date</label>
+          <input type="date" value={expiry} onChange={e => setExpiry(e.target.value)} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+          <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleSave}>Save Changes</button>
+          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

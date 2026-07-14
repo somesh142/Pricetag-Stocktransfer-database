@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PriceLynk — Price Tag Printer</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<!-- JsBarcode for rendering barcodes on tags -->
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #f0f2f7;
+  --surface: #ffffff;
+  --surface2: #f7f8fc;
+  --border: #e2e5ef;
+  --accent: #2563eb;
+  --accent-light: #eff6ff;
+  --success: #059669;
+  --success-light: #ecfdf5;
+  --danger: #dc2626;
+  --danger-light: #fef2f2;
+  --warn: #d97706;
+  --text: #111827;
+  --muted: #6b7280;
+  --font: 'Plus Jakarta Sans', sans-serif;
+  --mono: 'Roboto Mono', monospace;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.05);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+}
+
+/* ── Top Bar ── */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 1px 8px rgba(0,0,0,0.06);
+}
+.logo { font-size: 1.2rem; font-weight: 800; color: var(--text); }
+.logo em { color: var(--accent); font-style: normal; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+
+/* ── Layout ── */
+.layout {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 0;
+  height: calc(100vh - 60px);
+}
+.panel-left {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panel-right {
+  background: var(--bg);
+  overflow-y: auto;
+  padding: 24px;
+}
+
+/* ── Outlet selector ── */
+.outlet-bar {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.outlet-bar label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.outlet-select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.outlet-select:focus { border-color: var(--accent); }
+
+/* ── Search ── */
+.search-area {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.search-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.search-input {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  background: var(--surface);
+  color: var(--text);
+}
+.search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+}
+.search-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 6px;
+  font-family: var(--mono);
+}
+
+/* ── Search results dropdown ── */
+.results-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 8px;
+  overflow: hidden;
+  display: none;
+  box-shadow: var(--shadow);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.results-list.open { display: block; }
+.result-item {
+  padding: 12px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: background 0.15s;
+}
+.result-item:last-child { border-bottom: none; }
+.result-item:hover { background: var(--accent-light); }
+.result-item:hover .result-price { color: var(--accent); }
+.result-name { font-weight: 600; font-size: 0.9rem; flex: 1; }
+.result-sub { font-size: 0.75rem; color: var(--muted); font-family: var(--mono); }
+.result-price { font-weight: 700; font-size: 0.95rem; color: var(--success); white-space: nowrap; }
+.result-none { padding: 16px; text-align: center; color: var(--muted); font-size: 0.85rem; }
+
+/* ── Queue ── */
+.queue-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.queue-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.queue-badge {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 20px;
+  padding: 1px 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.queue-actions { display: flex; gap: 6px; }
+
+.queue-list { flex: 1; overflow-y: auto; padding: 8px; }
+
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border: 1.5px solid transparent;
+  margin-bottom: 4px;
+  user-select: none;
+}
+.queue-item:hover { background: var(--surface2); }
+.queue-item.selected {
+  background: var(--accent-light);
+  border-color: var(--accent);
+}
+.queue-item.selected .qi-name { color: var(--accent); }
+.qi-check {
+  width: 20px; height: 20px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+  font-size: 0.75rem;
+}
+.queue-item.selected .qi-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.qi-info { flex: 1; min-width: 0; }
+.qi-name { font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qi-barcode { font-size: 0.73rem; color: var(--muted); font-family: var(--mono); }
+.qi-price { font-weight: 700; font-size: 0.95rem; color: var(--success); white-space: nowrap; }
+.qi-del {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.qi-del:hover { background: var(--danger-light); color: var(--danger); }
+
+/* Queue empty state */
+.queue-empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--muted);
+}
+.queue-empty .icon { font-size: 2.5rem; margin-bottom: 8px; }
+.queue-empty p { font-size: 0.85rem; }
+
+/* ── Footer print bar ── */
+.print-bar {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+  display: flex;
+  gap: 8px;
+}
+
+/* ── Buttons ── */
+.btn {
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn-primary { background: var(--accent); color: #fff; flex: 1; justify-content: center; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-ghost { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger { background: var(--danger-light); color: var(--danger); border: 1.5px solid #fecaca; }
+.btn-danger:hover { background: var(--danger); color: #fff; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Right panel: preview grid ── */
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.preview-header h2 { font-size: 1rem; font-weight: 700; }
+
+.tag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tag-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+  position: relative;
+}
+.tag-card.not-selected { opacity: 0.45; }
+.tag-product-name {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  line-height: 1.3;
+}
+.tag-price {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--accent);
+  margin: 10px 0;
+  letter-spacing: -1px;
+}
+.tag-price sup { font-size: 1rem; vertical-align: super; }
+.tag-sku { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); margin-bottom: 12px; }
+.tag-card svg { max-width: 100%; }
+.tag-outlet {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 10px;
+}
+
+/* ── Status dot ── */
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #ccc;
+  display: inline-block;
+  margin-right: 6px;
+}
+.status-dot.online { background: var(--success); }
+
+/* ── Loading overlay ── */
+.loading {
+  position: fixed; inset: 0;
+  background: rgba(255,255,255,0.85);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 999;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: none;
+}
+.loading.show { display: flex; }
+.spinner {
+  width: 36px; height: 36px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Toast ── */
+#toast {
+  position: fixed; bottom: 24px; right: 24px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  opacity: 0; transform: translateY(8px);
+  transition: all 0.25s; pointer-events: none; z-index: 9999;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+#toast.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+#toast.info { background: var(--accent-light); color: var(--accent); border: 1px solid #bfdbfe; }
+
+/* ══════════════════════════════════════════
+   PRINT STYLES — this is what gets printed
+   ══════════════════════════════════════════ */
+@media print {
+  * { visibility: hidden; margin: 0; padding: 0; }
+
+  #printArea, #printArea * { visibility: visible; }
+
+  #printArea {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+  }
+
+  .print-tag {
+    page-break-before: always !important;
+    page-break-after: always !important;
+    page-break-inside: avoid !important;
+    break-before: page !important;
+    break-after: page !important;
+    break-inside: avoid !important;
+    width: 72mm;
+    padding: 3mm 4mm;
+    display: block !important;
+    visibility: visible !important;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    margin: 0 !important;
+  }
+
+  .print-tag:first-child {
+    page-break-before: avoid !important;
+    break-before: avoid !important;
+  }
+
+  /* Remove last page break */
+  .print-tag:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .print-product-name {
+    font-size: 11pt;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 2mm;
+    word-break: break-word;
+  }
+
+  .print-outlet {
+    font-size: 7pt;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 1mm;
+  }
+
+  .print-price {
+    font-size: 22pt;
+    font-weight: 900;
+    margin: 2mm 0;
+    letter-spacing: -1px;
+  }
+
+  .print-price-label {
+    font-size: 7pt;
+    color: #666;
+    margin-bottom: 1mm;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .print-sku {
+    font-size: 7pt;
+    color: #888;
+    font-family: monospace;
+    margin-bottom: 2mm;
+  }
+
+  .print-barcode-wrap { text-align: center; }
+  .print-barcode-wrap svg { max-width: 100%; }
+
+  .print-divider {
+    border: none;
+    border-top: 1px dashed #ccc;
+    margin: 1.5mm 0;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- Hidden print area -->
+<div id="printArea" style="display:none"></div>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <span id="loadingMsg">Loading products…</span>
+</div>
+
+<div id="toast"></div>
+
+<div class="topbar">
+  <div class="logo">Price<em>Lynk</em> <span style="font-size:0.75rem;font-weight:500;color:var(--muted);margin-left:6px">Staff Printer</span></div>
+  <div class="topbar-right">
+    <span style="font-size:0.8rem;font-family:var(--mono);color:var(--muted)">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Connecting…</span>
+    </span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Controls + Queue -->
+  <div class="panel-left">
+
+    <!-- Outlet -->
+    <div class="outlet-bar">
+      <label>Select Outlet</label>
+      <select class="outlet-select" id="outletSelect">
+        <option value="">— Choose outlet —</option>
+      </select>
+    </div>
+
+    <!-- Search -->
+    <div class="search-area">
+      <div class="search-wrap">
+        <input
+          type="text"
+          class="search-input"
+          id="searchInput"
+          placeholder="Scan barcode or type product name…"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+        />
+      </div>
+      <div class="search-hint">🔍 Barcode scan · SKU · Product name</div>
+      <div class="results-list" id="resultsList"></div>
+    </div>
+
+    <!-- Queue header -->
+    <div class="queue-header">
+      <div class="queue-title">
+        Print Queue
+        <span class="queue-badge" id="queueBadge">0</span>
+      </div>
+      <div class="queue-actions">
+        <button class="btn btn-ghost" style="padding:6px 10px;font-size:0.78rem" onclick="selectAll()">All</button>
+        <button class="btn btn-ghost" style="padding:6px 10px;font-size:0.78rem" onclick="deselectAll()">None</button>
+        <button class="btn btn-ghost" style="padding:6px 10px;font-size:0.78rem" onclick="clearQueue()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Queue list -->
+    <div class="queue-list" id="queueList">
+      <div class="queue-empty" id="queueEmpty">
+        <div class="icon">🖨️</div>
+        <p>Search and scan products<br>to add them to the print queue</p>
+      </div>
+    </div>
+
+    <!-- Print footer -->
+    <div class="print-bar">
+      <button class="btn btn-primary" id="btnPrint" onclick="printSelected()" disabled>
+        🖨️ Print Selected
+      </button>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Tag Preview -->
+  <div class="panel-right">
+    <div class="preview-header">
+      <h2>Tag Preview</h2>
+      <span style="font-size:0.82rem;color:var(--muted)" id="previewMeta">Select items to preview tags</span>
+    </div>
+    <div class="tag-grid" id="tagGrid"></div>
+  </div>
+</div>
+
+<script>
+// ── Firebase ──
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTMwEoLdD-3bUhkO-4tANwQLbxxiJWUbU",
+  authDomain: "price-checker-v2-ba56c.firebaseapp.com",
+  projectId: "price-checker-v2-ba56c",
+  storageBucket: "price-checker-v2-ba56c.firebasestorage.app",
+  messagingSenderId: "126070612966",
+  appId: "1:126070612966:web:5d05e5f594992d3b4413de"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.firestore();
+
+// ── Outlets ──
+const OUTLETS = [
+  { id: "outlet1", name: "Clyde North" },
+  { id: "outlet2", name: "Point Cook" },
+  { id: "outlet3", name: "Epping" },
+  { id: "outlet4", name: "Carrum Downs" }
+];
+
+// ── State ──
+let allProducts = [];         // products for selected outlet
+let queue = [];               // { id, productName, barcode, sku, price, outlet, selected }
+let selectedOutlet = null;
+let searchTimer = null;
+let scannedBarcodes = new Set(); // for duplicate prevention
+
+// ── Init ──
+function init() {
+  populateOutlets();
+  document.getElementById("outletSelect").addEventListener("change", onOutletChange);
+  document.getElementById("searchInput").addEventListener("input", onSearchInput);
+  document.getElementById("searchInput").addEventListener("keydown", onSearchKey);
+  checkConnection();
+}
+
+function populateOutlets() {
+  const sel = document.getElementById("outletSelect");
+  OUTLETS.forEach(o => {
+    const opt = document.createElement("option");
+    opt.value = o.name; opt.textContent = o.name;
+    sel.appendChild(opt);
+  });
+}
+
+async function checkConnection() {
+  try {
+    await db.collection("_meta").doc("lastUpload").get();
+    document.getElementById("statusDot").className = "status-dot online";
+    document.getElementById("statusText").textContent = "Connected";
+  } catch {
+    document.getElementById("statusDot").className = "status-dot";
+    document.getElementById("statusText").textContent = "Offline (cached)";
+  }
+}
+
+// ── Outlet change ──
+async function onOutletChange() {
+  const val = document.getElementById("outletSelect").value;
+  if (!val) return;
+  selectedOutlet = val;
+  queue = [];
+  scannedBarcodes.clear();
+  renderQueue();
+  await loadProducts(val);
+}
+
+async function loadProducts(outletName) {
+  setLoading(true, "Loading products for " + outletName + "…");
+  try {
+    const snap = await db.collection("products").get();
+    // Map products with price for selected outlet
+    allProducts = snap.docs.map(d => {
+      const data = d.data();
+      const price = data.prices ? (data.prices[outletName] || 0) : (data.price || 0);
+      return { id: d.id, ...data, price, outlet: outletName };
+    }).filter(p => p.price > 0);
+
+    // Cache to localStorage for offline
+    try { localStorage.setItem("pl_products_" + outletName, JSON.stringify(allProducts)); } catch {}
+
+    setLoading(false);
+    toast("Loaded " + allProducts.length + " products", "success");
+  } catch (err) {
+    // Try cache
+    try {
+      const cached = localStorage.getItem("pl_products_" + outletName);
+      if (cached) {
+        allProducts = JSON.parse(cached);
+        setLoading(false);
+        toast("Offline — showing cached data", "info");
+        document.getElementById("statusText").textContent = "Offline (cached)";
+        return;
+      }
+    } catch {}
+    setLoading(false);
+    toast("Failed to load products", "error");
+  }
+}
+
+// ── Search ──
+function onSearchInput() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(runSearch, 120);
+}
+
+function onSearchKey(e) {
+  if (e.key === "Enter") {
+    const q = document.getElementById("searchInput").value.trim();
+    if (!q) return;
+    // Try exact barcode match first
+    const exact = allProducts.find(p => p.barcode === q);
+    if (exact) {
+      addToQueue(exact);
+      document.getElementById("searchInput").value = "";
+      closeResults();
+    } else {
+      runSearch();
+    }
+  }
+  if (e.key === "Escape") closeResults();
+}
+
+function runSearch() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  if (!q || !selectedOutlet) { closeResults(); return; }
+  if (!allProducts.length) { toast("Select an outlet first", "info"); return; }
+
+  const matches = allProducts.filter(p =>
+    p.barcode?.toLowerCase().includes(q) ||
+    p.sku?.toLowerCase().includes(q) ||
+    p.productName?.toLowerCase().includes(q)
+  ).slice(0, 12);
+
+  renderResults(matches, q);
+}
+
+function renderResults(matches, query) {
+  const list = document.getElementById("resultsList");
+  list.innerHTML = "";
+
+  if (matches.length === 0) {
+    list.innerHTML = `<div class="result-none">No products found for "<strong>${query}</strong>"</div>`;
+    list.classList.add("open");
+    return;
+  }
+
+  matches.forEach(p => {
+    const item = document.createElement("div");
+    item.className = "result-item";
+    item.innerHTML = `
+      <div style="flex:1;min-width:0">
+        <div class="result-name">${highlight(p.productName, query)}</div>
+        <div class="result-sub">${p.barcode} · SKU: ${p.sku}</div>
+      </div>
+      <div class="result-price">$${p.price.toFixed(2)}</div>
+    `;
+    item.addEventListener("click", () => {
+      addToQueue(p);
+      document.getElementById("searchInput").value = "";
+      closeResults();
+    });
+    list.appendChild(item);
+  });
+  list.classList.add("open");
+}
+
+function highlight(text, query) {
+  if (!query) return text;
+  const re = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, "gi");
+  return text.replace(re, '<mark style="background:#dbeafe;color:#1d4ed8;border-radius:2px">$1</mark>');
+}
+
+function closeResults() {
+  document.getElementById("resultsList").classList.remove("open");
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest(".search-area")) closeResults();
+});
+
+// ── Queue ──
+function addToQueue(product) {
+  if (scannedBarcodes.has(product.barcode)) {
+    toast("Already in queue: " + product.productName, "info");
+    beep();
+    return;
+  }
+  scannedBarcodes.add(product.barcode);
+  queue.push({ ...product, selected: true });
+  renderQueue();
+  renderPreview();
+  toast("Added: " + product.productName, "success");
+  beep(true);
+}
+
+function renderQueue() {
+  const list = document.getElementById("queueList");
+  const empty = document.getElementById("queueEmpty");
+  const badge = document.getElementById("queueBadge");
+  const btnPrint = document.getElementById("btnPrint");
+
+  badge.textContent = queue.length;
+
+  if (queue.length === 0) {
+    empty.style.display = "block";
+    btnPrint.disabled = true;
+    // Remove all queue items
+    list.querySelectorAll(".queue-item").forEach(el => el.remove());
+    return;
+  }
+
+  empty.style.display = "none";
+  btnPrint.disabled = queue.filter(i => i.selected).length === 0;
+
+  // Re-render all items
+  list.querySelectorAll(".queue-item").forEach(el => el.remove());
+
+  queue.forEach((item, idx) => {
+    const el = document.createElement("div");
+    el.className = "queue-item" + (item.selected ? " selected" : "");
+    el.dataset.idx = idx;
+    el.innerHTML = `
+      <div class="qi-check">${item.selected ? "✓" : ""}</div>
+      <div class="qi-info">
+        <div class="qi-name">${item.productName}</div>
+        <div class="qi-barcode">${item.barcode}</div>
+      </div>
+      <div class="qi-price">$${item.price.toFixed(2)}</div>
+      <button class="qi-del" title="Remove" data-idx="${idx}">×</button>
+    `;
+    el.addEventListener("click", e => {
+      if (e.target.closest(".qi-del")) return;
+      toggleItem(idx);
+    });
+    el.querySelector(".qi-del").addEventListener("click", e => {
+      e.stopPropagation();
+      removeItem(idx);
+    });
+    list.appendChild(el);
+  });
+}
+
+function toggleItem(idx) {
+  queue[idx].selected = !queue[idx].selected;
+  renderQueue();
+  renderPreview();
+}
+function removeItem(idx) {
+  const barcode = queue[idx].barcode;
+  scannedBarcodes.delete(barcode);
+  queue.splice(idx, 1);
+  renderQueue();
+  renderPreview();
+}
+function selectAll() { queue.forEach(i => i.selected = true); renderQueue(); renderPreview(); }
+function deselectAll() { queue.forEach(i => i.selected = false); renderQueue(); renderPreview(); }
+function clearQueue() {
+  queue = [];
+  scannedBarcodes.clear();
+  renderQueue();
+  renderPreview();
+}
+
+// ── Preview ──
+function renderPreview() {
+  const grid = document.getElementById("tagGrid");
+  const meta = document.getElementById("previewMeta");
+  grid.innerHTML = "";
+
+  if (queue.length === 0) {
+    meta.textContent = "Select items to preview tags";
+    return;
+  }
+
+  const selectedCount = queue.filter(i => i.selected).length;
+  meta.textContent = `${selectedCount} of ${queue.length} selected for printing`;
+
+  queue.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "tag-card" + (item.selected ? "" : " not-selected");
+
+    const priceParts = formatPrice(item.price);
+    const svgId = "bc_" + Math.random().toString(36).slice(2);
+
+    card.innerHTML = `
+      <div class="tag-product-name">${item.productName}</div>
+      <div class="tag-sku">SKU: ${item.sku} · Barcode: ${item.barcode}</div>
+      <div class="tag-price"><sup>$</sup>${priceParts.whole}<span style="font-size:1.2rem">.${priceParts.cents}</span></div>
+      <div class="tag-barcode-wrap">
+        <svg id="${svgId}"></svg>
+      </div>
+      <div class="tag-outlet">${item.outlet}</div>
+    `;
+    grid.appendChild(card);
+
+    // Render barcode
+    try {
+      JsBarcode("#" + svgId, item.barcode, {
+        format: "CODE128",
+        width: 2, height: 60,
+        displayValue: true,
+        fontSize: 12,
+        margin: 4,
+        lineColor: "#111"
+      });
+    } catch {}
+  });
+}
+
+function formatPrice(price) {
+  const str = price.toFixed(2);
+  const [whole, cents] = str.split(".");
+  return { whole, cents };
+}
+
+// ── Print ──
+function printSelected() {
+  const items = queue.filter(i => i.selected);
+  if (items.length === 0) return toast("No items selected", "info");
+
+  // Build one print window with all tags, each on its own page
+  const allTagsHtml = items.map((item, index) => {
+    const priceParts = formatPrice(item.price);
+    const svgId = "bc_" + index;
+    return `
+      <div class="print-tag" id="tag_${index}">
+        <div class="outlet">${item.outlet}</div>
+        <div class="name">${item.productName}</div>
+        <hr class="divider"/>
+        <div class="price-label">PRICE</div>
+        <div class="price">$${priceParts.whole}.${priceParts.cents}</div>
+        <hr class="divider"/>
+        <div class="sku">SKU: ${item.sku}</div>
+        <div class="barcode"><svg id="${svgId}" data-barcode="${item.barcode}"></svg></div>
+      </div>`;
+  }).join('');
+
+  const barcodeScript = items.map((item, index) => `
+    try {
+      JsBarcode("#bc_${index}", "${item.barcode}", {
+        format: "CODE128", width: 1.5, height: 35,
+        displayValue: true, fontSize: 9, margin: 2, lineColor: "#000"
+      });
+    } catch(e) {}
+  `).join('');
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
+<style>
+  @page {
+    margin: 0;
+    padding: 0;
+    size: 80mm auto portrait;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: white; }
+  .print-tag {
+    width: 72mm;
+    padding: 3mm 4mm;
+    page-break-after: always !important;
+    page-break-inside: avoid !important;
+    display: block;
+  }
+  .print-tag:last-child { page-break-after: avoid; }
+  .outlet { font-size: 7pt; color: #666; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 1mm; }
+  .name { font-size: 10pt; font-weight: 900; line-height: 1.2; margin-bottom: 1mm; max-height: 12mm; overflow: hidden; }
+  .divider { border: none; border-top: 1px dashed #ccc; margin: 1mm 0; }
+  .price-label { font-size: 6pt; color: #666; text-transform: uppercase; }
+  .price { font-size: 20pt; font-weight: 900; margin: 0.5mm 0 1mm; }
+  .sku { font-size: 6pt; color: #888; font-family: monospace; margin-bottom: 1mm; }
+  .barcode { text-align: center; }
+  svg { max-width: 100%; }
+</style>
+</head>
+<body>
+${allTagsHtml}
+<script>
+  window.onload = function() {
+    ${barcodeScript}
+    setTimeout(function() { window.print(); }, 400);
+  };
+<\/script>
+</body>
+</html>`;
+
+  const printWin = window.open('', '_blank');
+  if (!printWin) {
+    toast("Please allow popups for this site!", "error");
+    return;
+  }
+  printWin.document.write(html);
+  printWin.document.close();
+}
+
+// ── Beep / Haptic ──
+let audioCtx;
+function beep(success = true) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = success ? 880 : 440;
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.15);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.15);
+  } catch {}
+  try { if (navigator.vibrate) navigator.vibrate(success ? 50 : 200); } catch {}
+}
+
+// ── Toast ──
+let toastTimer;
+function toast(msg, type = "success") {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.className = "show " + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, 3000);
+}
+
+function setLoading(show, msg = "") {
+  const el = document.getElementById("loading");
+  el.className = show ? "loading show" : "loading";
+  if (msg) document.getElementById("loadingMsg").textContent = msg;
+}
+
+init();
+</script>
+</body>
+</html>
